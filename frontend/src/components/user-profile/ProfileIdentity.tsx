@@ -73,7 +73,7 @@ export function ProfileIdentity({
           </div>
         </div>
         <div className="py-2 lg:pl-6">
-          <p className="text-xs text-zinc-500">Nilai Kepercayaan</p>
+          <p className="text-xs text-zinc-500">Indeks Kepercayaan</p>
           <div className="mt-1 flex items-baseline gap-2">
             <span className="font-display text-3xl font-bold text-zinc-900 tabular-nums">
               {metrics.trustIndex}

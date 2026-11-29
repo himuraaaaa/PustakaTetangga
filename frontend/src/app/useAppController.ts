@@ -60,6 +60,10 @@ export function useAppController() {
     }
     return createInitialSeedState();
   });
+  const [isInitialBackendLoad, setIsInitialBackendLoad] = useState(
+    () => isBackendMode && Boolean(getAccessToken())
+  );
+  const [pendingBackendActions, setPendingBackendActions] = useState(0);
   const [activeTab, setActiveTab] = useState<NavTab>('catalog');
   const [inspectedUserId, setInspectedUserId] = useState(state.active_user_id);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -162,6 +166,7 @@ export function useAppController() {
     request: () => Promise<unknown>,
     successMessage: string,
   ): Promise<boolean> => {
+    setPendingBackendActions((count) => count + 1);
     try {
       await request();
       await refreshBackendState();
@@ -174,22 +179,29 @@ export function useAppController() {
       }
       showToast(false, getErrorMessage(error));
       return false;
+    } finally {
+      setPendingBackendActions((count) => Math.max(0, count - 1));
     }
   }, [demoAuth.setAuthPage, refreshBackendState, showToast]);
   useEffect(() => {
     if (isBackendMode && getAccessToken()) {
       let active = true;
-      loadBackendState().then((backendState) => {
-        if (active) {
-          setState(backendState);
-          setInspectedUserId(backendState.active_user_id);
-        }
-      }).catch((error: unknown) => {
-        if (!active) return;
-        clearAccessToken();
-        demoAuth.setAuthPage('login');
-        showToast(false, getErrorMessage(error));
-      });
+      loadBackendState()
+        .then((backendState) => {
+          if (active) {
+            setState(backendState);
+            setInspectedUserId(backendState.active_user_id);
+          }
+        })
+        .catch((error: unknown) => {
+          if (!active) return;
+          clearAccessToken();
+          demoAuth.setAuthPage('login');
+          showToast(false, getErrorMessage(error));
+        })
+        .finally(() => {
+          if (active) setIsInitialBackendLoad(false);
+        });
       return () => { active = false; };
     }
     return undefined;
@@ -255,6 +267,7 @@ export function useAppController() {
     state, setState, activeTab, setActiveTab, inspectedUserId, setInspectedUserId,
     mobileNavOpen, setMobileNavOpen, toast, setToast, tutorialOpen, setTutorialOpen,
     tutorialStepIndex, tourOpenDemoBookSignal, activeUser, unreadNotifCount,
+    isInitialBackendLoad, pendingBackendActions,
     navItems, currentMeta: PAGE_TITLES[activeTab], showToast, startTutorial, applyAction,
     backendMode: isBackendMode, runBackendAction, refreshBackendState,
     handleSwitchActor, handleCloseTutorial, handleTutorialStepChange,

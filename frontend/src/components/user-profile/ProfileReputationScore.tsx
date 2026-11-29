@@ -13,11 +13,11 @@ export function ProfileReputationScore({
         <div className="flex items-center gap-2">
           <Award className="h-4 w-4 text-[#1D4ED8]" />
           <h2 className="font-display text-base font-bold text-zinc-900">
-            Skor Kepercayaan
+            Poin Reputasi
           </h2>
         </div>
         <span className="text-xs text-zinc-400">
-          Skor awal {LENDING_CONFIG.INITIAL_REPUTATION}
+          Poin awal {LENDING_CONFIG.INITIAL_REPUTATION}
         </span>
       </div>
 
@@ -26,15 +26,16 @@ export function ProfileReputationScore({
           {profileUser.reputation_score}
         </span>
         <span className="text-xs text-zinc-500">
-          {profileUser.name} · {profileUser.city}
+          poin · {profileUser.name} · {profileUser.city}
         </span>
       </div>
 
       <div className="rounded-md border border-[#E6E4DD] bg-[#FAF9F5] p-4 text-xs text-zinc-600 space-y-1.5">
         <p className="font-semibold text-zinc-900 flex items-center gap-1.5">
           <ShieldCheck className="h-3.5 w-3.5 text-emerald-700" />
-          <span>Cara Kerja Skor Kepercayaan</span>
+          <span>Cara Kerja Poin Reputasi</span>
         </p>
+        <p>Poin transaksi ini dapat melebihi 100; indeks kepercayaan di ringkasan dihitung terpisah dari ketepatan waktu, perawatan buku, dan kontribusi komunitas.</p>
         <p>
           Kembali tepat waktu:{' '}
           <strong className="font-mono text-emerald-700">

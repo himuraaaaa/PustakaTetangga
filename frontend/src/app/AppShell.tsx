@@ -1,3 +1,4 @@
+import { LoaderCircle } from 'lucide-react';
 import { AppContent } from './AppContent';
 import { AppHeader } from './AppHeader';
 import { AppOverlays } from './AppOverlays';
@@ -7,6 +8,21 @@ import { LoginPage } from '../pages/auth/LoginPage';
 import { RegisterPage } from '../pages/auth/RegisterPage';
 
 export function AppShell({ app }: { app: AppController }) {
+  if (app.isInitialBackendLoad) {
+    return (
+      <div
+        className="flex min-h-screen items-center justify-center bg-[#FAF9F5]"
+        role="status"
+        aria-live="polite"
+      >
+        <div className="flex items-center gap-3 rounded-lg border border-[#E6E4DD] bg-white px-5 py-4 text-sm text-zinc-600 shadow-sm">
+          <LoaderCircle className="h-5 w-5 animate-spin text-[#1D4ED8]" />
+          <span>Memuat data akun...</span>
+        </div>
+      </div>
+    );
+  }
+
   if (app.authPage === 'login') {
     return (
       <LoginPage
@@ -38,6 +54,18 @@ export function AppShell({ app }: { app: AppController }) {
         </main>
       </div>
       <AppOverlays app={app} />
+      {app.pendingBackendActions > 0 && (
+        <div
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-white/65 backdrop-blur-[2px]"
+          role="status"
+          aria-live="polite"
+        >
+          <div className="flex items-center gap-3 rounded-lg border border-[#E6E4DD] bg-white px-5 py-4 text-sm text-zinc-600 shadow-md">
+            <LoaderCircle className="h-5 w-5 animate-spin text-[#1D4ED8]" />
+            <span>Menyimpan dan menyinkronkan data...</span>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
