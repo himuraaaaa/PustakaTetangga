@@ -130,7 +130,7 @@ Rotasi `JWT_SECRET` saat ini membatalkan token yang sudah terbit; jadwalkan rota
 
 ## Deploy ke Vercel + Neon
 
-Project ini menyertakan [vercel.json](./vercel.json) dan memakai Go server runtime Vercel. Buat project Vercel dengan **Root Directory** `backend`; runtime membaca versi Go dari `go.mod` dan server memakai `PORT` yang disediakan platform. Jadwal Cron memanggil job overdue setiap jam melalui `GET /api/v1/internal/cron/overdue`.
+Project ini menyertakan [vercel.json](./vercel.json) dan memakai Go server runtime Vercel. Buat project Vercel dengan **Root Directory** `backend`; runtime membaca versi Go dari `go.mod` dan server memakai `PORT` yang disediakan platform. Jadwal Cron memanggil job overdue sekali sehari pukul 00:00 UTC melalui `GET /api/v1/internal/cron/overdue`, sesuai batas akun Vercel Hobby. Karena itu, perubahan status overdue dan pengingat dapat terlambat hingga sekitar 24 jam; jadwal harian ini juga berjalan pukul 07:00 WIB.
 
 Tambahkan environment variables pada Vercel (Production dan Preview sesuai kebutuhan):
 
