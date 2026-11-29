@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"crypto/subtle"
 	"net/http"
 	"strings"
 
@@ -81,6 +82,19 @@ func requireAdmin() gin.HandlerFunc {
 		role, _ := c.Get(contextRole)
 		if role != string(domain.RoleAdmin) {
 			respondError(c, domain.ErrForbidden)
+			c.Abort()
+			return
+		}
+		c.Next()
+	}
+}
+
+func requireCronSecret(secret string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		expected := "Bearer " + secret
+		provided := c.GetHeader("Authorization")
+		if secret == "" || subtle.ConstantTimeCompare([]byte(provided), []byte(expected)) != 1 {
+			respondError(c, domain.ErrUnauthorized)
 			c.Abort()
 			return
 		}

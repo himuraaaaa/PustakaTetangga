@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "go",
+  "crons": [
+    {
+      "path": "/api/v1/internal/cron/overdue",
+      "schedule": "0 * * * *"
+    }
+  ]
+}

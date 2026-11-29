@@ -18,12 +18,14 @@ Konfigurasi dibaca dari environment:
 | Variable | Default | Keterangan |
 |---|---|---|
 | `APP_ENV` | `development` | Gunakan `production` untuk Gin release mode |
-| `HTTP_ADDR` | `:8080` | Alamat HTTP |
+| `HTTP_ADDR` | `PORT` atau `:8080` | Alamat HTTP; `HTTP_ADDR` mengoverride `PORT` |
 | `DATABASE_URL` | — | PostgreSQL DSN, wajib |
 | `JWT_SECRET` | — | Kunci HMAC minimal 32 karakter, wajib |
+| `CRON_SECRET` | — | Bearer secret minimal 32 karakter, wajib jika scheduler eksternal |
 | `JWT_TTL` | `24h` | Masa berlaku access token |
 | `CORS_ORIGINS` | `http://localhost:3000` | Daftar origin dipisahkan koma |
 | `OVERDUE_INTERVAL` | `1h` | Frekuensi scheduler due/overdue |
+| `OVERDUE_SCHEDULER` | `process` | `process` untuk ticker lokal atau `external` untuk scheduler platform |
 
 Alternatifnya, set environment variable langsung di PowerShell:
 
@@ -67,6 +69,7 @@ Login dibatasi hingga 5 percobaan per menit per alamat IP, dan registrasi 3 perc
 | `PATCH` | `/api/v1/notifications/:id/read` | Login |
 | `POST` | `/api/v1/notifications/read-all` | Login |
 | `GET` | `/api/v1/me/reputation/events` | Login |
+| `GET` | `/api/v1/internal/cron/overdue` | Internal; `Authorization: Bearer <CRON_SECRET>` |
 | `POST` | `/api/v1/admin/categories`, `/api/v1/admin/books` | Admin |
 | `GET` | `/api/v1/admin/loans` | Admin; pantauan seluruh transaksi |
 | `GET` | `/api/v1/admin/summary` | Admin |
@@ -85,6 +88,7 @@ psql $env:DATABASE_URL -c "UPDATE users SET role='admin' WHERE email='admin@cont
 - Konfirmasi serah-terima dari kedua pihak memulai masa pinjam dan due date.
 - Pengembalian mencatat `+2` tepat waktu, atau `-5 - jumlah hari terlambat`; waitlist memberi notifikasi ke antrean pertama.
 - Scheduler otomatis memindahkan loan lewat jatuh tempo menjadi `overdue` dan mengirim pengingat saat jatuh tempo tinggal maksimal dua hari. Endpoint admin job tersedia untuk operasi manual.
+- Endpoint scheduler eksternal hanya menerima bearer secret `CRON_SECRET`; secret kosong atau tidak cocok ditolak.
 - Waktu bersumber dari server UTC; simulasi actor switcher dan simulated clock tetap menjadi tanggung jawab frontend.
 - Kategori awal mengikuti kategori seed frontend. Member dapat mendaftarkan eksemplar untuk judul katalog atau membuat judul baru beserta eksemplar secara atomik.
 - Ukuran body HTTP dibatasi 5 MiB; cover baru menerima URL HTTP(S) atau data URI gambar JPEG/PNG/WebP/GIF hingga 4 MiB hasil decode.
@@ -100,3 +104,41 @@ go vet ./...
 
 Frontend saat ini masih menggunakan state lokal; integrasi ke REST API dapat dilakukan terpisah dengan base URL `/api/v1`.
 Checklist setup, integrasi, pengujian end-to-end, dan rilis ada di [implementation_checklist.md](./implementation_checklist.md).
+
+## Backup, restore, dan production
+
+Backup custom-format dapat dibuat dari `DATABASE_URL` di environment atau `backend\.env`. File disimpan di `backend\backups`, yang diabaikan Git:
+
+```powershell
+$backup = .\scripts\backup-postgres.ps1
+```
+
+Simpan backup di lokasi terbatas akses, terenkripsi, dan terpisah dari server database; jadwalkan backup dan kebijakan retensi melalui platform deployment. Untuk uji restore, siapkan database baru yang kosong lalu konfirmasi nama database target secara eksplisit:
+
+```powershell
+.\scripts\restore-postgres.ps1 `
+  -BackupFile $backup `
+  -TargetDatabaseUrl $env:RESTORE_DATABASE_URL `
+  -ConfirmTargetDatabase "pustaka_restore"
+```
+
+Restore menolak database yang memiliki objek aplikasi dan berjalan dalam satu transaksi; script tidak menghapus isi database target. Pastikan backup dan restore menggunakan versi `pg_dump`/`pg_restore` yang kompatibel.
+
+API melayani HTTP. Di production, letakkan di belakang reverse proxy/load balancer yang menyediakan TLS, paksa HTTPS, batasi akses langsung ke port API, dan gunakan koneksi PostgreSQL dengan verifikasi TLS (`sslmode=verify-full` bila CA dan hostname tersedia). Set `APP_ENV=production`, `CORS_ORIGINS` ke origin frontend yang tepat, serta simpan `DATABASE_URL` dan `JWT_SECRET` di secret manager platform—jangan di image/container atau repository.
+
+Rotasi `JWT_SECRET` saat ini membatalkan token yang sudah terbit; jadwalkan rotasi dan minta pengguna login kembali setelah deployment. Staging perlu diuji dengan domain, origin CORS, TLS, dan database staging tersendiri sebelum production.
+
+## Deploy ke Vercel + Neon
+
+Project ini menyertakan [vercel.json](./vercel.json) dan memakai Go server runtime Vercel. Buat project Vercel dengan **Root Directory** `backend`; runtime membaca versi Go dari `go.mod` dan server memakai `PORT` yang disediakan platform. Jadwal Cron memanggil job overdue setiap jam melalui `GET /api/v1/internal/cron/overdue`.
+
+Tambahkan environment variables pada Vercel (Production dan Preview sesuai kebutuhan):
+
+- `APP_ENV=production`
+- `DATABASE_URL`: connection string **pooled** dari Neon dengan `sslmode=require`. Ambil connection string dari Neon, jangan masukkan kredensial ke repository.
+- `JWT_SECRET`: nilai acak minimal 32 karakter.
+- `CRON_SECRET`: secret acak minimal 32 karakter; Vercel Cron mengirimkannya sebagai `Authorization: Bearer <CRON_SECRET>`.
+- `OVERDUE_SCHEDULER=external` agar ticker per proses tidak ikut berjalan.
+- `CORS_ORIGINS`: origin frontend yang tepat, tanpa slash di akhir.
+
+`CRON_SECRET` wajib saat mode external; request tanpa bearer secret yang cocok ditolak. Jangan mengaktifkan mode external sebelum secret tersedia di environment Vercel. Cron menggunakan UTC dan berjalan pada deployment production; untuk Preview/staging, uji endpoint secara manual dengan header bearer dan database Neon terpisah sebelum mengarahkan frontend production.

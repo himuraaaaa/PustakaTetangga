@@ -50,7 +50,12 @@ Status: fondasi backend selesai; frontend terhubung, katalog dan alur utama tela
 - [x] Tambahkan integration test otomatis untuk lifecycle loan.
 - [x] Tambahkan tes HTTP otomatis untuk otorisasi detail loan dan pemanggilan endpoint job admin.
 - [x] Tambahkan rate limiting per IP untuk login/register serta observability terstruktur untuk HTTP errors dan job scheduler.
-- [ ] Atur backup/restore PostgreSQL, TLS, rotasi secret, dan deployment environment.
+- [x] Tambahkan script backup/restore PostgreSQL dan verifikasi restore ke database sementara yang kosong.
+- [x] Siapkan konfigurasi Vercel Go runtime, dukungan `PORT`, scheduler eksternal, dan endpoint Cron ber-secret; tes autentikasi lokal lulus.
+- [ ] Jadwalkan backup terenkripsi/offsite, retention, dan pemantauan keberhasilannya di platform deployment.
+- [ ] Konfigurasikan TLS di reverse proxy/load balancer serta koneksi PostgreSQL production.
+- [ ] Tentukan prosedur rotasi secret dan konfigurasi deployment pada secret manager platform.
+- [ ] Buat project Vercel, atur Root Directory `backend`, dan hubungkan Neon dengan pooled `DATABASE_URL` production.
 - [x] Jalankan build/lint frontend setelah integrasi.
 - [ ] Lakukan smoke test seluruh alur di staging sebelum production.
 

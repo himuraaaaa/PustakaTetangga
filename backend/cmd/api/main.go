@@ -52,7 +52,11 @@ func main() {
 		IdleTimeout:       60 * time.Second,
 	}
 
-	go runScheduler(rootCtx, cfg.OverdueInterval, lendingService)
+	if cfg.OverdueScheduler == "process" {
+		go runScheduler(rootCtx, cfg.OverdueInterval, lendingService)
+	} else {
+		slog.Info("overdue scheduler is managed externally")
+	}
 	go func() {
 		slog.Info("HTTP server listening", "address", cfg.HTTPAddr)
 		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {

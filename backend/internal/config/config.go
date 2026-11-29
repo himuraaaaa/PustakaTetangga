@@ -12,13 +12,15 @@ import (
 )
 
 type Config struct {
-	Environment     string
-	HTTPAddr        string
-	DatabaseURL     string
-	JWTSecret       string
-	JWTTTL          time.Duration
-	CORSOrigins     []string
-	OverdueInterval time.Duration
+	Environment      string
+	HTTPAddr         string
+	DatabaseURL      string
+	JWTSecret        string
+	CronSecret       string
+	JWTTTL           time.Duration
+	CORSOrigins      []string
+	OverdueInterval  time.Duration
+	OverdueScheduler string
 }
 
 func Load() (Config, error) {
@@ -26,11 +28,13 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("load .env: %w", err)
 	}
 	cfg := Config{
-		Environment: env("APP_ENV", "development"),
-		HTTPAddr:    env("HTTP_ADDR", ":8080"),
-		DatabaseURL: os.Getenv("DATABASE_URL"),
-		JWTSecret:   os.Getenv("JWT_SECRET"),
-		CORSOrigins: split(env("CORS_ORIGINS", "http://localhost:3000")),
+		Environment:      env("APP_ENV", "development"),
+		HTTPAddr:         httpAddr(),
+		DatabaseURL:      os.Getenv("DATABASE_URL"),
+		JWTSecret:        os.Getenv("JWT_SECRET"),
+		CronSecret:       env("CRON_SECRET", ""),
+		CORSOrigins:      split(env("CORS_ORIGINS", "http://localhost:3000")),
+		OverdueScheduler: env("OVERDUE_SCHEDULER", "process"),
 	}
 	if cfg.DatabaseURL == "" {
 		return Config{}, fmt.Errorf("DATABASE_URL is required")
@@ -47,7 +51,26 @@ func Load() (Config, error) {
 	if err != nil || cfg.OverdueInterval <= 0 {
 		return Config{}, fmt.Errorf("OVERDUE_INTERVAL must be a positive duration")
 	}
+	if cfg.OverdueScheduler != "process" && cfg.OverdueScheduler != "external" {
+		return Config{}, fmt.Errorf("OVERDUE_SCHEDULER must be process or external")
+	}
+	if cfg.OverdueScheduler == "external" && len(cfg.CronSecret) < 32 {
+		return Config{}, fmt.Errorf("CRON_SECRET must be at least 32 characters when OVERDUE_SCHEDULER is external")
+	}
 	return cfg, nil
+}
+
+func httpAddr() string {
+	if address := strings.TrimSpace(os.Getenv("HTTP_ADDR")); address != "" {
+		return address
+	}
+	if port := strings.TrimSpace(os.Getenv("PORT")); port != "" {
+		if strings.HasPrefix(port, ":") {
+			return port
+		}
+		return ":" + port
+	}
+	return ":8080"
 }
 
 func env(key, fallback string) string {

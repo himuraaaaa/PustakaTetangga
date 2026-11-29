@@ -29,6 +29,7 @@ func NewRouter(cfg config.Config, authService *auth.AuthService, catalogService 
 	})
 	v1 := router.Group("/api/v1")
 	api.registerPublicRoutes(v1)
+	v1.GET("/internal/cron/overdue", requireCronSecret(cfg.CronSecret), api.runOverdue)
 	protected := v1.Group("")
 	protected.Use(authenticate(cfg.JWTSecret))
 	api.registerProtectedRoutes(protected)
