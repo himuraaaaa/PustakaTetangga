@@ -50,7 +50,10 @@ export function useAppController() {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as AppState;
-        if (parsed && Array.isArray(parsed.users) && Array.isArray(parsed.loans)) return parsed;
+        if (parsed && Array.isArray(parsed.users) && Array.isArray(parsed.loans)) {
+          const guest = parsed.users.find((user) => user.role === 'guest');
+          return guest ? { ...parsed, active_user_id: guest.id } : parsed;
+        }
       }
     } catch {
       // Fall back to the seed state when storage is unavailable or corrupted.
@@ -203,7 +206,10 @@ export function useAppController() {
     return () => window.clearInterval(timer);
   }, []);
 
-  const activeUser = state.users.find((user) => user.id === state.active_user_id) ?? state.users[1];
+  const activeUser =
+    state.users.find((user) => user.id === state.active_user_id) ??
+    state.users.find((user) => user.role === 'guest') ??
+    state.users[1];
   const unreadNotifCount = state.notifications.filter(
     (notification) => notification.user_id === state.active_user_id && !notification.read_at
   ).length;
