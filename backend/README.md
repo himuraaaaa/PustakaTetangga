@@ -1,0 +1,99 @@
+# PustakaTetangga backend
+
+REST API untuk aplikasi pinjam buku P2P. Dibangun dengan Go, Gin, PostgreSQL, JWT dan bcrypt. Alur mengikuti domain frontend: permintaan pinjam, persetujuan/penolakan, serah-terima dua pihak, perpanjangan satu kali, pengembalian, waitlist FIFO, audit event dan reputasi otomatis.
+
+## Menjalankan
+
+Persyaratan: Go 1.25+ dan PostgreSQL 14+.
+
+```powershell
+go mod download
+go run .\cmd\api
+```
+
+Salin `.env.example` menjadi `.env`, lalu isi password PostgreSQL dan ganti `JWT_SECRET` dengan nilai acak minimal 32 karakter. Aplikasi memuat `.env` saat startup; environment variable yang sudah disetel akan mengoverride nilai dari file. File `.env` diabaikan Git. Server menerapkan skema SQL embedded saat startup. Database harus tersedia dan user PostgreSQL memiliki izin membuat tabel/index.
+
+Konfigurasi dibaca dari environment:
+
+| Variable | Default | Keterangan |
+|---|---|---|
+| `APP_ENV` | `development` | Gunakan `production` untuk Gin release mode |
+| `HTTP_ADDR` | `:8080` | Alamat HTTP |
+| `DATABASE_URL` | — | PostgreSQL DSN, wajib |
+| `JWT_SECRET` | — | Kunci HMAC minimal 32 karakter, wajib |
+| `JWT_TTL` | `24h` | Masa berlaku access token |
+| `CORS_ORIGINS` | `http://localhost:3000` | Daftar origin dipisahkan koma |
+| `OVERDUE_INTERVAL` | `1h` | Frekuensi scheduler due/overdue |
+
+Alternatifnya, set environment variable langsung di PowerShell:
+
+```powershell
+$env:DATABASE_URL = "postgres://postgres:YOUR_POSTGRES_PASSWORD@localhost:5432/pustaka_tetangga?sslmode=disable"
+$env:JWT_SECRET = "ganti-dengan-secret-random-minimal-32-karakter"
+go run .\cmd\api
+```
+
+## Endpoint utama
+
+Semua payload sukses dibungkus dalam `{ "data": ... }`; error berbentuk `{ "error": { "code": "...", "message": "..." } }`.
+
+| Method | Path | Akses |
+|---|---|---|
+| `GET` | `/health` | Publik |
+| `POST` | `/api/v1/auth/register` | Publik; `name,email,password,city` |
+| `POST` | `/api/v1/auth/login` | Publik; menghasilkan JWT |
+| `GET` | `/api/v1/auth/me` | Login |
+| `GET` | `/api/v1/categories` | Publik |
+| `GET` | `/api/v1/books?q=&category_id=&availability=&page=&page_size=` | Publik |
+| `GET` | `/api/v1/books/:id` | Publik |
+| `GET` | `/api/v1/copies?book_id=&owner_id=&status=` | Publik |
+| `POST` | `/api/v1/copies` | Login; `book_id` untuk judul katalog atau metadata `title,author,category_id,isbn,synopsis,cover_url` untuk judul baru, plus `condition,notes` |
+| `PATCH/DELETE` | `/api/v1/copies/:id` | Pemilik |
+| `POST` | `/api/v1/loans` | Login; `copy_id,duration_days` |
+| `GET` | `/api/v1/loans?status=` | Login; pinjaman yang melibatkan pengguna |
+| `GET` | `/api/v1/loans/:id` | Pemilik/peminjam; termasuk audit events |
+| `POST` | `/api/v1/loans/:id/approve` | Pemilik |
+| `POST` | `/api/v1/loans/:id/reject` | Pemilik; `reason` wajib |
+| `POST` | `/api/v1/loans/:id/cancel` | Peminjam |
+| `POST` | `/api/v1/loans/:id/handover/confirm` | Pemilik/peminjam |
+| `POST` | `/api/v1/loans/:id/extension` | Peminjam |
+| `POST` | `/api/v1/loans/:id/extension/resolve` | Pemilik; `approve` boolean |
+| `POST` | `/api/v1/loans/:id/return` | Pemilik |
+| `POST/DELETE` | `/api/v1/copies/:id/waitlist` | Login |
+| `GET` | `/api/v1/copies/:id/waitlist` | Login; posisi pengguna dan jumlah antrean |
+| `GET` | `/api/v1/notifications?unread=true` | Login |
+| `PATCH` | `/api/v1/notifications/:id/read` | Login |
+| `POST` | `/api/v1/notifications/read-all` | Login |
+| `GET` | `/api/v1/me/reputation/events` | Login |
+| `POST` | `/api/v1/admin/categories`, `/api/v1/admin/books` | Admin |
+| `GET` | `/api/v1/admin/loans` | Admin; pantauan seluruh transaksi |
+| `GET` | `/api/v1/admin/summary` | Admin |
+| `POST` | `/api/v1/admin/jobs/overdue` | Admin; jalankan job manual |
+
+Untuk endpoint terlindungi, kirim `Authorization: Bearer <access_token>`. Akun pertama terdaftar mendapat role `member`. Untuk membuat admin pertama, register akun melalui API lalu ubah rolenya lewat koneksi administratif database; login ulang agar JWT memuat role terbaru:
+
+```powershell
+psql $env:DATABASE_URL -c "UPDATE users SET role='admin' WHERE email='admin@contoh.id'"
+```
+
+## Integritas domain
+
+- Pinjaman aktif per eksemplar dijaga oleh partial unique index PostgreSQL. Pembuatan request mengunci row peminjam dan eksemplar, sehingga batas maksimum tiga pinjaman aktif juga aman terhadap request bersamaan.
+- Aksi transisi pinjaman, audit event, notifikasi dan reputasi ditulis dalam transaksi SQL yang sama.
+- Konfirmasi serah-terima dari kedua pihak memulai masa pinjam dan due date.
+- Pengembalian mencatat `+2` tepat waktu, atau `-5 - jumlah hari terlambat`; waitlist memberi notifikasi ke antrean pertama.
+- Scheduler otomatis memindahkan loan lewat jatuh tempo menjadi `overdue` dan mengirim pengingat saat jatuh tempo tinggal maksimal dua hari. Endpoint admin job tersedia untuk operasi manual.
+- Waktu bersumber dari server UTC; simulasi actor switcher dan simulated clock tetap menjadi tanggung jawab frontend.
+- Kategori awal mengikuti kategori seed frontend. Member dapat mendaftarkan eksemplar untuk judul katalog atau membuat judul baru beserta eksemplar secara atomik.
+- Ukuran body HTTP dibatasi 5 MiB; cover baru menerima URL HTTP(S) atau data URI gambar JPEG/PNG/WebP/GIF hingga 4 MiB hasil decode.
+
+## Pengembangan
+
+```powershell
+gofmt -w .\cmd .\internal
+go test ./...
+go vet ./...
+```
+
+Frontend saat ini masih menggunakan state lokal; integrasi ke REST API dapat dilakukan terpisah dengan base URL `/api/v1`.
+Checklist setup, integrasi, pengujian end-to-end, dan rilis ada di [implementation_checklist.md](./implementation_checklist.md).

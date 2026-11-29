@@ -1,0 +1,89 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/pustakatetangga/backend/internal/config"
+	"github.com/pustakatetangga/backend/internal/database"
+	"github.com/pustakatetangga/backend/internal/httpapi"
+	"github.com/pustakatetangga/backend/internal/repository/postgres"
+	"github.com/pustakatetangga/backend/internal/service/auth"
+	"github.com/pustakatetangga/backend/internal/service/catalog"
+	"github.com/pustakatetangga/backend/internal/service/lending"
+)
+
+func main() {
+	cfg, err := config.Load()
+	if err != nil {
+		slog.Error("invalid configuration", "error", err)
+		os.Exit(1)
+	}
+	if cfg.Environment == "development" {
+		slog.SetLogLoggerLevel(slog.LevelDebug)
+	}
+
+	rootCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	db, err := database.Open(rootCtx, cfg.DatabaseURL)
+	if err != nil {
+		slog.Error("database startup failed", "error", err)
+		os.Exit(1)
+	}
+	defer db.Close()
+
+	store := postgres.NewPostgres(db)
+	authService := auth.NewAuth(store, cfg.JWTSecret, cfg.JWTTTL)
+	catalogService := catalog.NewCatalog(store)
+	lendingService := lending.NewLending(store)
+	router := httpapi.NewRouter(cfg, authService, catalogService, lendingService)
+	server := &http.Server{
+		Addr:              cfg.HTTPAddr,
+		Handler:           router,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+
+	go runScheduler(rootCtx, cfg.OverdueInterval, lendingService)
+	go func() {
+		slog.Info("HTTP server listening", "address", cfg.HTTPAddr)
+		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			slog.Error("HTTP server stopped unexpectedly", "error", err)
+			stop()
+		}
+	}()
+	<-rootCtx.Done()
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := server.Shutdown(shutdownCtx); err != nil {
+		slog.Error("HTTP server shutdown failed", "error", err)
+	}
+}
+
+func runScheduler(ctx context.Context, interval time.Duration, lendingService *lending.LendingService) {
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			result, err := lendingService.RunOverdue(ctx)
+			if err != nil {
+				slog.Error("overdue job failed", "error", err)
+				continue
+			}
+			if result["overdue_transitioned"] > 0 || result["reminders_sent"] > 0 {
+				slog.Info("overdue job completed", "overdue_transitioned", result["overdue_transitioned"], "reminders_sent", result["reminders_sent"])
+			}
+		}
+	}
+}

@@ -1,0 +1,6 @@
+{
+  "name": "PustakaTetangga — Pinjam Buku P2P",
+  "description": "Platform tukar-pinjam buku fisik peer-to-peer berbasis komunitas dengan state machine transaksi, simulasi konkurensi, waitlist per eksemplar, dan sistem reputasi otomatis.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
