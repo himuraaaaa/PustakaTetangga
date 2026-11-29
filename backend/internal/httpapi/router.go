@@ -1,6 +1,8 @@
 package httpapi
 
 import (
+	"time"
+
 	"github.com/gin-gonic/gin"
 	"github.com/pustakatetangga/backend/internal/config"
 	"github.com/pustakatetangga/backend/internal/service/auth"
@@ -21,7 +23,7 @@ func NewRouter(cfg config.Config, authService *auth.AuthService, catalogService 
 		gin.SetMode(gin.ReleaseMode)
 	}
 	router := gin.New()
-	router.Use(gin.Logger(), gin.Recovery(), cors(cfg), limitRequestBody())
+	router.Use(requestLogger(), gin.Recovery(), cors(cfg), limitRequestBody())
 	router.GET("/health", func(c *gin.Context) {
 		c.JSON(200, gin.H{"status": "ok"})
 	})
@@ -35,8 +37,8 @@ func NewRouter(cfg config.Config, authService *auth.AuthService, catalogService 
 
 func (a *API) registerPublicRoutes(v1 *gin.RouterGroup) {
 	auth := v1.Group("/auth")
-	auth.POST("/register", a.register)
-	auth.POST("/login", a.login)
+	auth.POST("/register", newIPRateLimiter(3, time.Minute).middleware(), a.register)
+	auth.POST("/login", newIPRateLimiter(5, time.Minute).middleware(), a.login)
 	v1.GET("/categories", a.categories)
 	v1.GET("/books", a.books)
 	v1.GET("/books/:id", a.book)

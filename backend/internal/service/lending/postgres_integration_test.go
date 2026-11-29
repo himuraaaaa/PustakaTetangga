@@ -209,6 +209,12 @@ func TestPostgresLoanLifecycleAndLimits(t *testing.T) {
 		*rejected.RejectReason != "Fixture rejection." {
 		t.Fatalf("rejected loan = %+v, error = %v", rejected, err)
 	}
+	_, rejectedEvents, err := lending.Loan(ctx, borrower.ID, rejected.ID)
+	if err != nil {
+		t.Fatalf("read rejected loan events: %v", err)
+	}
+	assertLoanTransition(t, rejectedEvents, owner.ID, "requested", "rejected")
+	assertLoanNotification(t, lending, ctx, borrower.ID, rejected.ID, "loan_rejected")
 
 	cancelled, err := lending.RequestLoan(ctx, borrower.ID, copies[0].ID, 14)
 	if err != nil {
@@ -218,6 +224,12 @@ func TestPostgresLoanLifecycleAndLimits(t *testing.T) {
 	if err != nil || cancelled.Status != "cancelled" {
 		t.Fatalf("cancelled loan status = %q, error = %v", cancelled.Status, err)
 	}
+	_, cancelledEvents, err := lending.Loan(ctx, borrower.ID, cancelled.ID)
+	if err != nil {
+		t.Fatalf("read cancelled loan events: %v", err)
+	}
+	assertLoanTransition(t, cancelledEvents, borrower.ID, "requested", "cancelled")
+	assertLoanNotification(t, lending, ctx, owner.ID, cancelled.ID, "loan_cancelled")
 
 	type requestResult struct {
 		loan domain.Loan

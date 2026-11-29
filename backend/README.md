@@ -37,6 +37,8 @@ go run .\cmd\api
 
 Semua payload sukses dibungkus dalam `{ "data": ... }`; error berbentuk `{ "error": { "code": "...", "message": "..." } }`.
 
+Login dibatasi hingga 5 percobaan per menit per alamat IP, dan registrasi 3 percobaan per menit. Respons limit memakai HTTP `429` dan header `Retry-After`. Pembatasan disimpan dalam memori per proses dan menggunakan alamat koneksi langsung, bukan header proxy; untuk deployment multi-instance atau di belakang reverse proxy, terapkan pembatasan bersama di gateway/load balancer.
+
 | Method | Path | Akses |
 |---|---|---|
 | `GET` | `/health` | Publik |
@@ -86,6 +88,7 @@ psql $env:DATABASE_URL -c "UPDATE users SET role='admin' WHERE email='admin@cont
 - Waktu bersumber dari server UTC; simulasi actor switcher dan simulated clock tetap menjadi tanggung jawab frontend.
 - Kategori awal mengikuti kategori seed frontend. Member dapat mendaftarkan eksemplar untuk judul katalog atau membuat judul baru beserta eksemplar secara atomik.
 - Ukuran body HTTP dibatasi 5 MiB; cover baru menerima URL HTTP(S) atau data URI gambar JPEG/PNG/WebP/GIF hingga 4 MiB hasil decode.
+- Log terstruktur HTTP mencatat method, route, status, dan durasi; error 5xx juga mencatat penyebab internal tanpa mencatat body request. Scheduler mencatat durasi, hasil, dan error tiap eksekusi.
 
 ## Pengembangan
 

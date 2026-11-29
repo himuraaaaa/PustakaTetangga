@@ -71,19 +71,22 @@ func main() {
 func runScheduler(ctx context.Context, interval time.Duration, lendingService *lending.LendingService) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
+	slog.Info("overdue scheduler started", "interval", interval)
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
+			started := time.Now()
 			result, err := lendingService.RunOverdue(ctx)
 			if err != nil {
-				slog.Error("overdue job failed", "error", err)
+				slog.Error("overdue scheduler run failed", "duration", time.Since(started), "error", err)
 				continue
 			}
-			if result["overdue_transitioned"] > 0 || result["reminders_sent"] > 0 {
-				slog.Info("overdue job completed", "overdue_transitioned", result["overdue_transitioned"], "reminders_sent", result["reminders_sent"])
-			}
+			slog.Info("overdue scheduler run completed",
+				"duration", time.Since(started),
+				"overdue_transitioned", result["overdue_transitioned"],
+				"reminders_sent", result["reminders_sent"])
 		}
 	}
 }

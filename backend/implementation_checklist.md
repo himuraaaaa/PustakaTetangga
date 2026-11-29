@@ -27,7 +27,7 @@ Status: fondasi backend selesai; frontend terhubung, katalog dan alur utama tela
 - [x] Isi katalog dan koleksi awal melalui endpoint admin/member; verifikasi cover URL atau data URI gambar.
 - [x] Jalankan alur request → approve → konfirmasi pemilik → konfirmasi peminjam; pastikan due date baru dimulai setelah konfirmasi kedua.
 - [x] Uji reject dengan alasan dan cancel sebelum serah-terima.
-- [ ] Verifikasi event serta notifikasi untuk reject dan cancel.
+- [x] Verifikasi event serta notifikasi untuk reject dan cancel.
 - [x] Uji dua request bersamaan untuk eksemplar yang sama; hanya satu boleh sukses.
 - [x] Uji batas tiga pinjaman aktif per peminjam; request keempat ditolak.
 - [x] Uji join waitlist, return, notifikasi FIFO untuk penunggu pertama, dan ketersediaan eksemplar setelah return.
@@ -49,7 +49,7 @@ Status: fondasi backend selesai; frontend terhubung, katalog dan alur utama tela
 - [x] Verifikasi migrasi dari database PostgreSQL kosong serta pembukaan ulang secara idempotent.
 - [x] Tambahkan integration test otomatis untuk lifecycle loan.
 - [x] Tambahkan tes HTTP otomatis untuk otorisasi detail loan dan pemanggilan endpoint job admin.
-- [ ] Tambahkan rate limiting untuk login/register serta observability untuk HTTP errors dan job scheduler.
+- [x] Tambahkan rate limiting per IP untuk login/register serta observability terstruktur untuk HTTP errors dan job scheduler.
 - [ ] Atur backup/restore PostgreSQL, TLS, rotasi secret, dan deployment environment.
 - [x] Jalankan build/lint frontend setelah integrasi.
 - [ ] Lakukan smoke test seluruh alur di staging sebelum production.

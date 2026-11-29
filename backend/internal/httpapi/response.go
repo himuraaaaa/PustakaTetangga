@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"errors"
-	"log/slog"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -24,8 +23,9 @@ func respondError(c *gin.Context, err error) {
 		status, code, message = http.StatusConflict, "conflict", "Permintaan bertentangan dengan status data saat ini."
 	case errors.Is(err, domain.ErrDuplicateEmail):
 		status, code, message = http.StatusConflict, "email_registered", "Email sudah terdaftar."
-	default:
-		slog.Error("request failed", "error", err, "path", c.Request.URL.Path)
+	}
+	if err != nil {
+		c.Error(err)
 	}
 	c.JSON(status, gin.H{"error": gin.H{"code": code, "message": message}})
 }
