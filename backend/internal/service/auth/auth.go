@@ -2,7 +2,7 @@ package auth
 
 import (
 	"context"
-	"errors"
+	"fmt"
 	"net/mail"
 	"strings"
 	"time"
@@ -10,19 +10,28 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/pustakatetangga/backend/internal/domain"
 	"github.com/pustakatetangga/backend/internal/validation"
-	"golang.org/x/crypto/bcrypt"
 )
 
 type authStore interface {
-	FindUserByEmail(context.Context, string) (domain.User, string, error)
 	GetUser(context.Context, string) (domain.User, error)
-	CreateUser(context.Context, string, string, string, string, string) (domain.User, error)
+	UpsertFirebaseUser(context.Context, string, string, string, string) (domain.User, error)
+}
+
+type FirebaseIdentity struct {
+	UID           string
+	Email         string
+	EmailVerified bool
+}
+
+type FirebaseTokenVerifier interface {
+	Verify(context.Context, string) (FirebaseIdentity, error)
 }
 
 type AuthService struct {
-	store  authStore
-	secret []byte
-	ttl    time.Duration
+	store          authStore
+	secret         []byte
+	ttl            time.Duration
+	firebaseTokens FirebaseTokenVerifier
 }
 
 type accessClaims struct {
@@ -30,8 +39,8 @@ type accessClaims struct {
 	jwt.RegisteredClaims
 }
 
-func NewAuth(store authStore, secret string, ttl time.Duration) *AuthService {
-	return &AuthService{store: store, secret: []byte(secret), ttl: ttl}
+func NewAuth(store authStore, secret string, ttl time.Duration, firebaseTokens FirebaseTokenVerifier) *AuthService {
+	return &AuthService{store: store, secret: []byte(secret), ttl: ttl, firebaseTokens: firebaseTokens}
 }
 
 type AuthResult struct {
@@ -41,41 +50,40 @@ type AuthResult struct {
 	ExpiresIn   int64       `json:"expires_in"`
 }
 
-func (s *AuthService) Register(ctx context.Context, name, email, password, city string) (AuthResult, error) {
-	name = strings.TrimSpace(name)
-	email = strings.ToLower(strings.TrimSpace(email))
-	city = strings.TrimSpace(city)
-	address, emailErr := mail.ParseAddress(email)
-	if len(name) < 2 || len(name) > 120 || emailErr != nil || address.Address != email || len(email) > 255 {
+func (s *AuthService) LoginWithFirebase(ctx context.Context, idToken, name, city string) (AuthResult, error) {
+	if s.firebaseTokens == nil {
+		return AuthResult{}, domain.ErrUnavailable
+	}
+	idToken = strings.TrimSpace(idToken)
+	if idToken == "" || len(idToken) > 8192 {
 		return AuthResult{}, domain.ErrInvalid
 	}
-	if len(password) < 8 || len(password) > 72 {
-		return AuthResult{}, domain.ErrInvalid
-	}
-	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
-	if err != nil {
-		return AuthResult{}, err
-	}
-	user, err := s.store.CreateUser(ctx, name, email, string(hash), city, string(domain.RoleMember))
-	if err != nil {
-		if errors.Is(err, domain.ErrConflict) {
-			return AuthResult{}, domain.ErrDuplicateEmail
-		}
-		return AuthResult{}, err
-	}
-	return s.issue(user)
-}
 
-func (s *AuthService) Login(ctx context.Context, email, password string) (AuthResult, error) {
-	user, hash, err := s.store.FindUserByEmail(ctx, strings.ToLower(strings.TrimSpace(email)))
-	if errors.Is(err, domain.ErrNotFound) {
+	identity, err := s.firebaseTokens.Verify(ctx, idToken)
+	if err != nil {
+		return AuthResult{}, fmt.Errorf("%w: Firebase ID token verification failed: %w", domain.ErrUnauthorized, err)
+	}
+	identity.UID = strings.TrimSpace(identity.UID)
+	identity.Email = strings.ToLower(strings.TrimSpace(identity.Email))
+	if identity.UID == "" || len(identity.UID) > 128 || !identity.EmailVerified {
 		return AuthResult{}, domain.ErrUnauthorized
 	}
+	address, emailErr := mail.ParseAddress(identity.Email)
+	if emailErr != nil || address.Address != identity.Email || len(identity.Email) > 255 {
+		return AuthResult{}, domain.ErrUnauthorized
+	}
+
+	name = strings.TrimSpace(name)
+	city = strings.TrimSpace(city)
+	if name == "" {
+		name = "Pembaca"
+	}
+	if len(name) < 2 || len(name) > 120 || len(city) > 120 {
+		return AuthResult{}, domain.ErrInvalid
+	}
+	user, err := s.store.UpsertFirebaseUser(ctx, identity.UID, identity.Email, name, city)
 	if err != nil {
 		return AuthResult{}, err
-	}
-	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) != nil {
-		return AuthResult{}, domain.ErrUnauthorized
 	}
 	return s.issue(user)
 }

@@ -5,6 +5,7 @@ import { DemoRegistration } from '../../features/auth/types';
 
 interface RegisterPageProps {
   onRegister: (registration: DemoRegistration) => string | null | Promise<string | null>;
+  onGoogleLogin: (city: string) => Promise<string | null>;
   onOpenLogin: () => void;
   onBrowseAsGuest: () => string | null;
   backendMode?: boolean;
@@ -12,6 +13,7 @@ interface RegisterPageProps {
 
 export function RegisterPage({
   onRegister,
+  onGoogleLogin,
   onOpenLogin,
   onBrowseAsGuest,
   backendMode = false,
@@ -41,11 +43,25 @@ export function RegisterPage({
   const handleBrowseAsGuest = () => {
     setErrorMessage(onBrowseAsGuest() ?? '');
   };
+  const handleGoogleLogin = async () => {
+    if (!city.trim()) {
+      setErrorMessage('Masukkan kota untuk melanjutkan pendaftaran dengan Google.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      setErrorMessage((await onGoogleLogin(city)) ?? '');
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <AuthPageLayout
       title="Buat akun"
-      description="Daftar sebagai anggota untuk meminjam dan berbagi buku."
+      description={backendMode
+        ? 'Buat akun dengan email dan verifikasi melalui tautan yang kami kirim.'
+        : 'Daftar sebagai anggota untuk meminjam dan berbagi buku.'}
       footer={
         <p className="text-center text-xs text-zinc-500">
           Sudah punya akun?{' '}
@@ -116,8 +132,25 @@ export function RegisterPage({
           disabled={submitting}
           className="w-full rounded-md bg-[#1D4ED8] px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 cursor-pointer"
         >
-          {submitting ? 'Memproses...' : backendMode ? 'Buat akun' : 'Buat akun demo'}
+          {submitting ? 'Memproses...' : backendMode ? 'Kirim tautan verifikasi' : 'Buat akun demo'}
         </button>
+        {backendMode && (
+          <>
+            <div className="flex items-center gap-3 text-[11px] text-zinc-400">
+              <span className="h-px flex-1 bg-zinc-200" />
+              atau
+              <span className="h-px flex-1 bg-zinc-200" />
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleGoogleLogin()}
+              disabled={submitting}
+              className="w-full rounded-md border border-zinc-300 bg-white px-4 py-2.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-60 cursor-pointer"
+            >
+              {submitting ? 'Menghubungkan...' : 'Lanjutkan dengan Google'}
+            </button>
+          </>
+        )}
         {!backendMode && <button
           type="button"
           onClick={handleBrowseAsGuest}

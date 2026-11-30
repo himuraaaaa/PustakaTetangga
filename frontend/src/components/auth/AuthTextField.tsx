@@ -6,6 +6,7 @@ interface AuthTextFieldProps {
   autoComplete: string;
   onChange: (value: string) => void;
   minLength?: number;
+  required?: boolean;
 }
 
 export function AuthTextField({
@@ -16,6 +17,7 @@ export function AuthTextField({
   autoComplete,
   onChange,
   minLength,
+  required = true,
 }: AuthTextFieldProps) {
   return (
     <div className="space-y-1.5">
@@ -25,7 +27,7 @@ export function AuthTextField({
       <input
         id={id}
         type={type}
-        required
+        required={required}
         minLength={minLength}
         autoComplete={autoComplete}
         value={value}

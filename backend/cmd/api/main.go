@@ -53,7 +53,15 @@ func main() {
 	defer db.Close()
 
 	store := postgres.NewPostgres(db)
-	authService := auth.NewAuth(store, cfg.JWTSecret, cfg.JWTTTL)
+	var firebaseTokens auth.FirebaseTokenVerifier
+	if cfg.FirebaseProjectID != "" {
+		firebaseTokens, err = auth.NewFirebaseTokenVerifier(cfg.FirebaseProjectID)
+		if err != nil {
+			slog.Error("Firebase token verifier configuration failed", "error", err)
+			os.Exit(1)
+		}
+	}
+	authService := auth.NewAuth(store, cfg.JWTSecret, cfg.JWTTTL, firebaseTokens)
 	catalogService := catalog.NewCatalog(store, coverStorage)
 	lendingService := lending.NewLending(store)
 	router := httpapi.NewRouter(cfg, authService, catalogService, lendingService)

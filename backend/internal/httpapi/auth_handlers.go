@@ -8,35 +8,24 @@ import (
 	"github.com/pustakatetangga/backend/internal/domain"
 )
 
-func (a *API) register(c *gin.Context) {
-	var body struct {
-		Name     string `json:"name" binding:"required"`
-		Email    string `json:"email" binding:"required"`
-		Password string `json:"password" binding:"required"`
-		City     string `json:"city"`
-	}
-	if err := c.ShouldBindJSON(&body); err != nil {
-		respondError(c, domain.ErrInvalid)
-		return
-	}
-	result, err := a.auth.Register(c.Request.Context(), body.Name, body.Email, body.Password, body.City)
-	if err != nil {
-		respondError(c, err)
-		return
-	}
-	respond(c, http.StatusCreated, result)
+func (a *API) legacyAuth(c *gin.Context) {
+	c.JSON(http.StatusGone, gin.H{"error": gin.H{
+		"code":    "auth_provider_changed",
+		"message": "Gunakan Firebase Authentication untuk masuk atau membuat akun.",
+	}})
 }
 
-func (a *API) login(c *gin.Context) {
+func (a *API) firebaseLogin(c *gin.Context) {
 	var body struct {
-		Email    string `json:"email" binding:"required"`
-		Password string `json:"password" binding:"required"`
+		IDToken string `json:"id_token" binding:"required"`
+		Name    string `json:"name"`
+		City    string `json:"city"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
 		respondError(c, domain.ErrInvalid)
 		return
 	}
-	result, err := a.auth.Login(c.Request.Context(), body.Email, body.Password)
+	result, err := a.auth.LoginWithFirebase(c.Request.Context(), body.IDToken, body.Name, body.City)
 	if err != nil {
 		respondError(c, err)
 		return

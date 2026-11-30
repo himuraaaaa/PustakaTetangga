@@ -1,4 +1,4 @@
-export type AuthPage = 'app' | 'login' | 'register';
+export type AuthPage = 'app' | 'login' | 'register' | 'forgot-password' | 'verify-email';
 
 export interface DemoRegistration {
   name: string;

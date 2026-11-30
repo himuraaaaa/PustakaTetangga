@@ -1,6 +1,6 @@
 # Checklist Implementasi Backend PustakaTetangga
 
-Status: fondasi backend selesai; frontend terhubung, katalog dan alur utama telah diuji, serta integration test PostgreSQL untuk migrasi, lifecycle, dan scheduler lulus. Kesiapan staging dan hardening rilis masih perlu diverifikasi.
+Status: fondasi backend dan alur Firebase Auth sudah diimplementasikan; build/test Go dan frontend lulus. Setup Firebase Console, pengujian tautan email live, dan validasi migrasi pada database deployment masih perlu dilakukan.
 
 ## 1. Setup lokal
 
@@ -15,7 +15,14 @@ Status: fondasi backend selesai; frontend terhubung, katalog dan alur utama tela
 
 - [x] Tambahkan base URL API yang dapat dikonfigurasi lewat `VITE_API_BASE_URL`; simulator tetap menjadi mode default.
 - [x] Buat satu API client terpusat untuk bearer token, format `{ data }`, dan format error API.
-- [x] Hubungkan halaman login/register ke `/api/v1/auth/*`; actor switcher simulasi tidak digunakan pada mode backend.
+- [x] Hubungkan login dan registrasi backend ke Firebase Auth; actor switcher simulasi tidak digunakan pada mode backend.
+- [x] Tambahkan Google Sign-In, verifikasi email wajib, dan reset password melalui tautan Firebase (bukan OTP).
+- [x] Verifikasi Firebase ID token di backend sebelum menerbitkan JWT API; rate-limit endpoint token exchange.
+- [x] Pertahankan akun/riwayat lama dengan pencocokan email terverifikasi; migrasi menghapus hash password lokal.
+- [ ] Backup database sebelum deployment migrasi auth; password lama tidak dapat dipakai setelah cutover.
+- [ ] Aktifkan provider Email/Password dan Google di Firebase, lalu isi konfigurasi frontend `VITE_FIREBASE_*` dan backend `FIREBASE_PROJECT_ID`.
+- [ ] Tambahkan localhost dan domain Vercel frontend ke Firebase Authorized domains.
+- [ ] Uji daftar, verifikasi email, Google Sign-In, reset password, dan penautan akun lama pada staging sebelum production.
 - [x] Hubungkan katalog, kategori, eksemplar, profil pemilik, pencarian/filter di sisi aplikasi, dan pemuatan seluruh halaman katalog.
 - [x] Hubungkan workspace pinjaman ke endpoint list/detail dan aksi approve, reject, cancel, konfirmasi serah-terima, perpanjangan, serta return.
 - [x] Hubungkan waitlist, notifikasi, reputasi, dan halaman admin; tambahkan endpoint admin untuk pantauan transaksi komunitas.

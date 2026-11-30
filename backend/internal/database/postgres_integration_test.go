@@ -66,7 +66,7 @@ func TestOpenMigratesEmptyPostgreSQLDatabase(t *testing.T) {
 		}
 	})
 
-	var tableCount, migrationCount, categoryCount int
+	var tableCount, migrationCount, categoryCount, firebaseColumnCount int
 	if err := testDB.QueryRowContext(ctx, `
 		SELECT count(*) FROM information_schema.tables
 		WHERE table_schema='public' AND table_name IN
@@ -80,9 +80,23 @@ func TestOpenMigratesEmptyPostgreSQLDatabase(t *testing.T) {
 	if err := testDB.QueryRowContext(ctx, `SELECT count(*) FROM categories`).Scan(&categoryCount); err != nil {
 		t.Fatalf("verify seeded categories: %v", err)
 	}
-	if tableCount != 10 || migrationCount != 1 || categoryCount != 6 {
-		t.Fatalf("empty database migration: tables=%d migrations=%d categories=%d; want 10, 1, 6",
-			tableCount, migrationCount, categoryCount)
+	if err := testDB.QueryRowContext(ctx, `
+		SELECT count(*) FROM information_schema.columns
+		WHERE table_schema='public' AND table_name='users'
+			AND column_name IN ('firebase_uid','email_verified_at')`).Scan(&firebaseColumnCount); err != nil {
+		t.Fatalf("verify Firebase auth columns: %v", err)
+	}
+	var passwordHashNullable string
+	if err := testDB.QueryRowContext(ctx, `
+		SELECT is_nullable FROM information_schema.columns
+		WHERE table_schema='public' AND table_name='users' AND column_name='password_hash'`).
+		Scan(&passwordHashNullable); err != nil {
+		t.Fatalf("verify nullable password hash: %v", err)
+	}
+	if tableCount != 10 || migrationCount != 2 || categoryCount != 6 ||
+		firebaseColumnCount != 2 || passwordHashNullable != "YES" {
+		t.Fatalf("empty database migration: tables=%d migrations=%d categories=%d Firebase columns=%d password_hash nullable=%s; want 10, 2, 6, 2, YES",
+			tableCount, migrationCount, categoryCount, firebaseColumnCount, passwordHashNullable)
 	}
 
 	if err := testDB.Close(); err != nil {

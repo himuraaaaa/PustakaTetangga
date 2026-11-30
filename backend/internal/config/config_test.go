@@ -69,6 +69,22 @@ func TestLoadRequiresR2InProduction(t *testing.T) {
 	}
 }
 
+func TestLoadRequiresFirebaseProjectIDInProduction(t *testing.T) {
+	setR2TestEnvironment(t)
+	t.Setenv("APP_ENV", "production")
+	t.Setenv("FIREBASE_PROJECT_ID", "")
+	t.Setenv("R2_ACCOUNT_ID", strings.Repeat("a", 32))
+	t.Setenv("R2_ACCESS_KEY_ID", "access")
+	t.Setenv("R2_SECRET_ACCESS_KEY", "secret")
+	t.Setenv("R2_BUCKET", "covers")
+	t.Setenv("R2_PUBLIC_BASE_URL", "https://pub.example.test")
+
+	_, err := Load()
+	if err == nil || !strings.Contains(err.Error(), "FIREBASE_PROJECT_ID") {
+		t.Fatalf("Load() error = %v, want Firebase project ID validation error", err)
+	}
+}
+
 func TestLoadRejectsPartialR2Configuration(t *testing.T) {
 	setR2TestEnvironment(t)
 	t.Setenv("R2_ACCOUNT_ID", "account")
@@ -102,6 +118,7 @@ func setR2TestEnvironment(t *testing.T) {
 	t.Setenv("DATABASE_URL", "postgres://localhost/test")
 	t.Setenv("JWT_SECRET", strings.Repeat("j", 32))
 	t.Setenv("OVERDUE_SCHEDULER", "process")
+	t.Setenv("FIREBASE_PROJECT_ID", "")
 	t.Setenv("R2_ACCOUNT_ID", "")
 	t.Setenv("R2_ACCESS_KEY_ID", "")
 	t.Setenv("R2_SECRET_ACCESS_KEY", "")

@@ -10,4 +10,5 @@ var (
 	ErrInvalid        = errors.New("invalid request")
 	ErrInternal       = errors.New("internal error")
 	ErrDuplicateEmail = errors.New("email already registered")
+	ErrUnavailable    = errors.New("service unavailable")
 )

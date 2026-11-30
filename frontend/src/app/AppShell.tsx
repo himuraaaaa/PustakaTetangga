@@ -6,6 +6,8 @@ import { AppSidebar } from './AppSidebar';
 import { AppController } from './useAppController';
 import { LoginPage } from '../pages/auth/LoginPage';
 import { RegisterPage } from '../pages/auth/RegisterPage';
+import { ForgotPasswordPage } from '../pages/auth/ForgotPasswordPage';
+import { VerifyEmailPage } from '../pages/auth/VerifyEmailPage';
 
 export function AppShell({ app }: { app: AppController }) {
   if (app.isInitialBackendLoad) {
@@ -27,8 +29,11 @@ export function AppShell({ app }: { app: AppController }) {
     return (
       <LoginPage
         onLogin={app.handleDemoLogin}
+        onGoogleLogin={app.handleGoogleLogin}
         onOpenRegister={app.handleOpenRegister}
+        onOpenForgotPassword={app.handleOpenForgotPassword}
         onBrowseAsGuest={app.handleBrowseAsGuest}
+        initialError={app.authError}
         backendMode={app.backendMode}
       />
     );
@@ -37,9 +42,30 @@ export function AppShell({ app }: { app: AppController }) {
     return (
       <RegisterPage
         onRegister={app.handleDemoRegister}
+        onGoogleLogin={app.handleGoogleLogin}
         onOpenLogin={app.handleOpenLogin}
         onBrowseAsGuest={app.handleBrowseAsGuest}
         backendMode={app.backendMode}
+      />
+    );
+  }
+  if (app.authPage === 'forgot-password') {
+    return (
+      <ForgotPasswordPage
+        onSendReset={app.handleSendPasswordReset}
+        onBack={app.handleOpenLogin}
+      />
+    );
+  }
+  if (app.authPage === 'verify-email') {
+    return (
+      <VerifyEmailPage
+        email={app.verificationEmail}
+        initialCity={app.verificationCity}
+        initialError={app.verificationError}
+        onResend={app.handleResendVerification}
+        onCheckVerified={app.handleCheckVerification}
+        onCancel={app.handleCancelVerification}
       />
     );
   }

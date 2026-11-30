@@ -58,8 +58,8 @@ Backend disusun per tanggung jawab: model domain, service, kontrak repository, a
 
 | Area | Teknologi |
 |---|---|
-| Frontend | React 19, TypeScript, Vite, Tailwind CSS |
-| Backend | Go 1.25, Gin, JWT, bcrypt |
+| Frontend | React 19, TypeScript, Vite, Tailwind CSS, Firebase Authentication |
+| Backend | Go 1.25, Gin, Firebase ID-token verification, JWT API sessions |
 | Database | PostgreSQL 14+, pgx |
 | Object storage | Cloudflare R2 untuk cover buku |
 | Deployment target | Vercel untuk frontend/backend, Neon untuk PostgreSQL |
@@ -77,7 +77,7 @@ cd backend
 Copy-Item .env.example .env
 ```
 
-Isi `DATABASE_URL` dan `JWT_SECRET` di `backend\.env`, lalu jalankan:
+Isi `DATABASE_URL`, `JWT_SECRET`, dan `FIREBASE_PROJECT_ID` di `backend\.env`, lalu jalankan:
 
 ```powershell
 go run .\cmd\api
@@ -104,6 +104,8 @@ npm run dev
 
 Saat menggunakan API, backend `CORS_ORIGINS` harus memuat origin frontend, secara default `http://localhost:3000`.
 
+Untuk mode backend, aktifkan provider **Email/Password** dan **Google** di Firebase Authentication. Tambahkan `localhost` ke Authorized domains, lalu isi empat variabel `VITE_FIREBASE_*` dari konfigurasi aplikasi Web Firebase di environment frontend. Nilai Firebase Web config bersifat publik; backend hanya memerlukan `FIREBASE_PROJECT_ID`, tanpa service-account key. Verifikasi email dan reset password dikirim sebagai tautan oleh Firebase (bukan OTP).
+
 ## Pengujian
 
 ```powershell
@@ -119,6 +121,6 @@ npm run build
 
 ## Deployment
 
-Demo frontend tersedia di [frontend-psi-five-79.vercel.app](https://frontend-psi-five-79.vercel.app/). Untuk mode API, set `VITE_API_BASE_URL` ke URL backend lengkap dengan `/api/v1`, misalnya `https://<domain-backend>/api/v1`, lalu redeploy frontend.
+Demo frontend tersedia di [frontend-psi-five-79.vercel.app](https://frontend-psi-five-79.vercel.app/). Untuk mode API, set `VITE_API_BASE_URL` ke URL backend lengkap dengan `/api/v1`, misalnya `https://<domain-backend>/api/v1`, dan set empat variabel `VITE_FIREBASE_*`, lalu redeploy frontend. Tambahkan domain Vercel frontend ke Authorized domains Firebase, dan set `FIREBASE_PROJECT_ID` di environment backend sebelum deploy.
 
 Panduan setup Vercel + Neon + R2, variabel environment, backup/restore, dan batas Cron Hobby ada di [backend/README.md](backend/README.md). Jangan commit `.env` atau memasukkan kredensial database/storage ke variabel frontend `VITE_*`.

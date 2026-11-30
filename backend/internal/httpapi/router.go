@@ -38,8 +38,9 @@ func NewRouter(cfg config.Config, authService *auth.AuthService, catalogService 
 
 func (a *API) registerPublicRoutes(v1 *gin.RouterGroup) {
 	auth := v1.Group("/auth")
-	auth.POST("/register", newIPRateLimiter(3, time.Minute).middleware(), a.register)
-	auth.POST("/login", newIPRateLimiter(5, time.Minute).middleware(), a.login)
+	auth.POST("/register", a.legacyAuth)
+	auth.POST("/login", a.legacyAuth)
+	auth.POST("/firebase", newIPRateLimiter(10, time.Minute).middleware(), a.firebaseLogin)
 	v1.GET("/categories", a.categories)
 	v1.GET("/covers/:filename", a.cover)
 	v1.GET("/books", a.books)

@@ -30,7 +30,7 @@ Keep source files at 200 lines or fewer. Split larger modules by responsibility,
 
 ## Backend API
 
-The simulator remains the default. To use the Go API, set `VITE_API_BASE_URL` in `.env.local` to the backend API base URL, then restart Vite. API mode uses backend login/registration, keeps its bearer token for the browser session, and does not store remote app state in local storage.
+The simulator remains the default. To use the Go API, set `VITE_API_BASE_URL` in `.env.local` to the backend API base URL including `/api/v1` (for example, `http://localhost:8080/api/v1`), then restart Vite. API mode uses backend login/registration, keeps its bearer token for the browser session, and does not store remote app state in local storage.
 
 Start the backend first and make sure its `CORS_ORIGINS` includes the frontend origin (default `http://localhost:3000`). See [the backend README](../backend/README.md) for database and API setup.
 

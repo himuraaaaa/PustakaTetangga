@@ -1,6 +1,6 @@
 # PustakaTetangga backend
 
-REST API untuk aplikasi pinjam buku P2P. Dibangun dengan Go, Gin, PostgreSQL, JWT dan bcrypt. Alur mengikuti domain frontend: permintaan pinjam, persetujuan/penolakan, serah-terima dua pihak, perpanjangan satu kali, pengembalian, waitlist FIFO, audit event dan reputasi otomatis.
+REST API untuk aplikasi pinjam buku P2P. Dibangun dengan Go, Gin, PostgreSQL, Firebase Authentication, dan JWT sesi API. Alur mengikuti domain frontend: permintaan pinjam, persetujuan/penolakan, serah-terima dua pihak, perpanjangan satu kali, pengembalian, waitlist FIFO, audit event dan reputasi otomatis.
 
 ## Menjalankan
 
@@ -11,7 +11,7 @@ go mod download
 go run .\cmd\api
 ```
 
-Salin `.env.example` menjadi `.env`, lalu isi password PostgreSQL dan ganti `JWT_SECRET` dengan nilai acak minimal 32 karakter. Aplikasi memuat `.env` saat startup; environment variable yang sudah disetel akan mengoverride nilai dari file. File `.env` diabaikan Git. Server menerapkan skema SQL embedded saat startup. Database harus tersedia dan user PostgreSQL memiliki izin membuat tabel/index.
+Salin `.env.example` menjadi `.env`, lalu isi password PostgreSQL, Firebase project ID, dan ganti `JWT_SECRET` dengan nilai acak minimal 32 karakter. Aplikasi memuat `.env` saat startup; environment variable yang sudah disetel akan mengoverride nilai dari file. File `.env` diabaikan Git. Server menerapkan skema SQL embedded saat startup. Database harus tersedia dan user PostgreSQL memiliki izin membuat tabel/index.
 
 Konfigurasi dibaca dari environment:
 
@@ -20,7 +20,8 @@ Konfigurasi dibaca dari environment:
 | `APP_ENV` | `development` | Gunakan `production` untuk Gin release mode |
 | `HTTP_ADDR` | `PORT` atau `:8080` | Alamat HTTP; `HTTP_ADDR` mengoverride `PORT` |
 | `DATABASE_URL` | — | PostgreSQL DSN, wajib |
-| `JWT_SECRET` | — | Kunci HMAC minimal 32 karakter, wajib |
+| `JWT_SECRET` | — | Kunci HMAC minimal 32 karakter untuk JWT sesi API |
+| `FIREBASE_PROJECT_ID` | — | Project ID Firebase; wajib saat `APP_ENV=production` |
 | `CRON_SECRET` | — | Bearer secret minimal 32 karakter, wajib jika scheduler eksternal |
 | `JWT_TTL` | `24h` | Masa berlaku access token |
 | `CORS_ORIGINS` | `http://localhost:3000` | Daftar origin dipisahkan koma |
@@ -46,13 +47,14 @@ go run .\cmd\api
 
 Semua payload sukses dibungkus dalam `{ "data": ... }`; error berbentuk `{ "error": { "code": "...", "message": "..." } }`.
 
-Login dibatasi hingga 5 percobaan per menit per alamat IP, dan registrasi 3 percobaan per menit. Respons limit memakai HTTP `429` dan header `Retry-After`. Pembatasan disimpan dalam memori per proses dan menggunakan alamat koneksi langsung, bukan header proxy; untuk deployment multi-instance atau di belakang reverse proxy, terapkan pembatasan bersama di gateway/load balancer.
+Frontend menggunakan Firebase Authentication untuk Google Sign-In, email/kata sandi, verifikasi email, dan reset kata sandi melalui tautan email. Backend memverifikasi Firebase ID token, menautkan akun lama berdasarkan email terverifikasi, lalu menerbitkan JWT lokal untuk endpoint API. Token exchange dibatasi hingga 10 percobaan per menit per alamat IP. Respons limit memakai HTTP `429` dan header `Retry-After`. Pembatasan disimpan dalam memori per proses dan menggunakan alamat koneksi langsung, bukan header proxy; untuk deployment multi-instance atau di belakang reverse proxy, terapkan pembatasan bersama di gateway/load balancer.
 
 | Method | Path | Akses |
 |---|---|---|
 | `GET` | `/health` | Publik |
-| `POST` | `/api/v1/auth/register` | Publik; `name,email,password,city` |
-| `POST` | `/api/v1/auth/login` | Publik; menghasilkan JWT |
+| `POST` | `/api/v1/auth/firebase` | Publik; `id_token,name,city`, menghasilkan JWT API |
+| `POST` | `/api/v1/auth/register` | Deprecated; mengembalikan HTTP `410` |
+| `POST` | `/api/v1/auth/login` | Deprecated; mengembalikan HTTP `410` |
 | `GET` | `/api/v1/auth/me` | Login |
 | `GET` | `/api/v1/categories` | Publik |
 | `GET` | `/api/v1/covers/:filename` | Publik; proxy gambar dari R2, cache satu tahun |
@@ -83,11 +85,23 @@ Login dibatasi hingga 5 percobaan per menit per alamat IP, dan registrasi 3 perc
 | `GET` | `/api/v1/admin/summary` | Admin |
 | `POST` | `/api/v1/admin/jobs/overdue` | Admin; jalankan job manual |
 
-Untuk endpoint terlindungi, kirim `Authorization: Bearer <access_token>`. Akun pertama terdaftar mendapat role `member`. Untuk membuat admin pertama, register akun melalui API lalu ubah rolenya lewat koneksi administratif database; login ulang agar JWT memuat role terbaru:
+Untuk endpoint terlindungi, kirim `Authorization: Bearer <access_token>`. Akun Firebase baru mendapat role `member`. Untuk membuat admin, pengguna harus masuk terlebih dahulu agar record-nya dibuat di database, lalu ubah rolenya lewat koneksi administratif database dan minta pengguna login ulang agar JWT memuat role terbaru:
 
 ```powershell
 psql $env:DATABASE_URL -c "UPDATE users SET role='admin' WHERE email='admin@contoh.id'"
 ```
+
+### Firebase Authentication
+
+1. Buat project Firebase, tambahkan aplikasi Web, lalu aktifkan provider **Email/Password** dan **Google** pada Authentication.
+2. Tambahkan `localhost` dan domain frontend Vercel ke **Authorized domains** Firebase.
+3. Isi `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, dan `VITE_FIREBASE_APP_ID` dari konfigurasi aplikasi Web di environment frontend. Nilai ini adalah konfigurasi client Firebase, bukan service-account secret.
+4. Isi `FIREBASE_PROJECT_ID` di environment backend. Backend hanya memverifikasi token dengan kunci publik Google; service-account key tidak diperlukan.
+5. Untuk produksi, set environment backend `APP_ENV=production`; aplikasi menolak startup bila `FIREBASE_PROJECT_ID` belum diisi. Migrasi database berjalan otomatis saat server mulai.
+
+Firebase mengirim tautan verifikasi dan reset kata sandi; tidak ada OTP angka. Firebase menangani email action-link, jadi aplikasi tidak memerlukan domain pengirim email sendiri. Pengguna email/password baru harus memverifikasi email sebelum dapat mengakses API. Akun Google dianggap terverifikasi oleh klaim Google yang diverifikasi Firebase.
+
+Migrasi `002_firebase_auth.sql` mempertahankan ID, profil, role, dan riwayat akun lama, tetapi menghapus hash password lokal (`password_hash` menjadi `NULL`). Pengguna lama dapat masuk dengan Google memakai email yang sama atau membuat kredensial Firebase baru dengan email yang sama; setelah email diverifikasi, backend menautkannya ke record lama. Password lama tidak dapat dipakai untuk login setelah cutover.
 
 ## Integritas domain
 
@@ -112,7 +126,7 @@ go test ./...
 go vet ./...
 ```
 
-Frontend saat ini masih menggunakan state lokal; integrasi ke REST API dapat dilakukan terpisah dengan base URL `/api/v1`.
+Frontend mendukung simulator lokal dan mode API. Untuk mode API, set `VITE_API_BASE_URL` ke backend lengkap dengan `/api/v1`, lalu isi konfigurasi Web Firebase di environment frontend.
 Checklist setup, integrasi, pengujian end-to-end, dan rilis ada di [implementation_checklist.md](./implementation_checklist.md).
 
 ## Backup, restore, dan production

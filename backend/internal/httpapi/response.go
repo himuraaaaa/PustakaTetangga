@@ -23,6 +23,8 @@ func respondError(c *gin.Context, err error) {
 		status, code, message = http.StatusConflict, "conflict", "Permintaan bertentangan dengan status data saat ini."
 	case errors.Is(err, domain.ErrDuplicateEmail):
 		status, code, message = http.StatusConflict, "email_registered", "Email sudah terdaftar."
+	case errors.Is(err, domain.ErrUnavailable):
+		status, code, message = http.StatusServiceUnavailable, "auth_unavailable", "Autentikasi belum dikonfigurasi pada server."
 	}
 	if err != nil {
 		c.Error(err)

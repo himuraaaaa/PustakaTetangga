@@ -1,24 +1,35 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { AuthPageLayout } from '../../components/auth/AuthPageLayout';
 import { AuthTextField } from '../../components/auth/AuthTextField';
 
 interface LoginPageProps {
   onLogin: (email: string, password: string) => string | null | Promise<string | null>;
+  onGoogleLogin: (city: string) => Promise<string | null>;
   onOpenRegister: () => void;
+  onOpenForgotPassword: () => void;
   onBrowseAsGuest: () => string | null;
+  initialError?: string;
   backendMode?: boolean;
 }
 
 export function LoginPage({
   onLogin,
+  onGoogleLogin,
   onOpenRegister,
+  onOpenForgotPassword,
   onBrowseAsGuest,
+  initialError = '',
   backendMode = false,
 }: LoginPageProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [errorMessage, setErrorMessage] = useState('');
+  const [city, setCity] = useState('');
+  const [errorMessage, setErrorMessage] = useState(initialError);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    setErrorMessage(initialError);
+  }, [initialError]);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -31,6 +42,14 @@ export function LoginPage({
   };
   const handleBrowseAsGuest = () => {
     setErrorMessage(onBrowseAsGuest() ?? '');
+  };
+  const handleGoogleLogin = async () => {
+    setSubmitting(true);
+    try {
+      setErrorMessage((await onGoogleLogin(city)) ?? '');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -68,6 +87,26 @@ export function LoginPage({
           value={password}
           onChange={setPassword}
         />
+        {backendMode && (
+          <>
+            <button
+              type="button"
+              onClick={onOpenForgotPassword}
+              className="text-xs font-semibold text-[#1D4ED8] hover:underline cursor-pointer"
+            >
+              Lupa kata sandi?
+            </button>
+            <AuthTextField
+              id="login-google-city"
+              label="Kota (untuk akun Google baru)"
+              type="text"
+              autoComplete="address-level2"
+              value={city}
+              onChange={setCity}
+              required={false}
+            />
+          </>
+        )}
         {!backendMode && <p className="rounded-md border border-blue-100 bg-blue-50 px-3 py-2 text-[11px] leading-relaxed text-blue-800">
           Prototipe demo: email dipakai untuk memilih akun. Kata sandi belum
           diverifikasi dan tidak disimpan.
@@ -84,6 +123,23 @@ export function LoginPage({
         >
           {submitting ? 'Memproses...' : 'Masuk'}
         </button>
+        {backendMode && (
+          <>
+            <div className="flex items-center gap-3 text-[11px] text-zinc-400">
+              <span className="h-px flex-1 bg-zinc-200" />
+              atau
+              <span className="h-px flex-1 bg-zinc-200" />
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleGoogleLogin()}
+              disabled={submitting}
+              className="w-full rounded-md border border-zinc-300 bg-white px-4 py-2.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-60 cursor-pointer"
+            >
+              {submitting ? 'Menghubungkan...' : 'Lanjutkan dengan Google'}
+            </button>
+          </>
+        )}
         {!backendMode && <button
           type="button"
           onClick={handleBrowseAsGuest}

@@ -17,6 +17,7 @@ type Config struct {
 	HTTPAddr          string
 	DatabaseURL       string
 	JWTSecret         string
+	FirebaseProjectID string
 	CronSecret        string
 	JWTTTL            time.Duration
 	CORSOrigins       []string
@@ -38,6 +39,7 @@ func Load() (Config, error) {
 		HTTPAddr:          httpAddr(),
 		DatabaseURL:       os.Getenv("DATABASE_URL"),
 		JWTSecret:         os.Getenv("JWT_SECRET"),
+		FirebaseProjectID: strings.TrimSpace(os.Getenv("FIREBASE_PROJECT_ID")),
 		CronSecret:        env("CRON_SECRET", ""),
 		CORSOrigins:       split(env("CORS_ORIGINS", "http://localhost:3000")),
 		OverdueScheduler:  env("OVERDUE_SCHEDULER", "process"),
@@ -70,6 +72,9 @@ func Load() (Config, error) {
 	}
 	if err := cfg.validateR2(); err != nil {
 		return Config{}, err
+	}
+	if cfg.Environment == "production" && cfg.FirebaseProjectID == "" {
+		return Config{}, fmt.Errorf("FIREBASE_PROJECT_ID is required when APP_ENV is production")
 	}
 	return cfg, nil
 }

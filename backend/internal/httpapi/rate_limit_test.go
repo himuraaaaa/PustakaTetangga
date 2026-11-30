@@ -36,26 +36,24 @@ func TestIPRateLimiterResetsAfterWindow(t *testing.T) {
 func TestAuthRoutesApplyIndependentRateLimits(t *testing.T) {
 	router := NewRouter(config.Config{JWTSecret: "test-secret-with-at-least-32-characters"}, nil, nil, nil)
 
-	for index := 0; index < 5; index++ {
-		if response := invalidAuthRequest(router, "/api/v1/auth/login"); response.Code != http.StatusBadRequest {
-			t.Fatalf("login attempt %d status = %d, want %d", index+1, response.Code, http.StatusBadRequest)
+	for _, path := range []string{"/api/v1/auth/login", "/api/v1/auth/register"} {
+		response := invalidAuthRequest(router, path)
+		if response.Code != http.StatusGone || !strings.Contains(response.Body.String(), `"auth_provider_changed"`) {
+			t.Fatalf("legacy auth route %s status/body = %d/%s, want HTTP 410 provider-changed", path, response.Code, response.Body)
 		}
-	}
-	loginLimited := invalidAuthRequest(router, "/api/v1/auth/login")
-	if loginLimited.Code != http.StatusTooManyRequests {
-		t.Fatalf("sixth login attempt status = %d, want %d", loginLimited.Code, http.StatusTooManyRequests)
-	}
-	if loginLimited.Header().Get("Retry-After") == "" || !strings.Contains(loginLimited.Body.String(), `"code":"rate_limited"`) {
-		t.Fatalf("rate-limit response missing Retry-After or error code: %s", loginLimited.Body)
 	}
 
-	for index := 0; index < 3; index++ {
-		if response := invalidAuthRequest(router, "/api/v1/auth/register"); response.Code != http.StatusBadRequest {
-			t.Fatalf("registration attempt %d status = %d, want %d", index+1, response.Code, http.StatusBadRequest)
+	for index := 0; index < 10; index++ {
+		if response := invalidAuthRequest(router, "/api/v1/auth/firebase"); response.Code != http.StatusBadRequest {
+			t.Fatalf("Firebase exchange attempt %d status = %d, want %d", index+1, response.Code, http.StatusBadRequest)
 		}
 	}
-	if response := invalidAuthRequest(router, "/api/v1/auth/register"); response.Code != http.StatusTooManyRequests {
-		t.Fatalf("fourth registration attempt status = %d, want %d", response.Code, http.StatusTooManyRequests)
+	limited := invalidAuthRequest(router, "/api/v1/auth/firebase")
+	if limited.Code != http.StatusTooManyRequests {
+		t.Fatalf("eleventh Firebase exchange attempt status = %d, want %d", limited.Code, http.StatusTooManyRequests)
+	}
+	if limited.Header().Get("Retry-After") == "" || !strings.Contains(limited.Body.String(), `"code":"rate_limited"`) {
+		t.Fatalf("rate-limit response missing Retry-After or error code: %s", limited.Body)
 	}
 }
 
