@@ -1,4 +1,6 @@
 import { FormEvent, useEffect, useState } from 'react';
+import { AuthActionButton } from '../../components/auth/AuthActionButton';
+import { AuthLoadingNotice } from '../../components/auth/AuthLoadingNotice';
 import { AuthPageLayout } from '../../components/auth/AuthPageLayout';
 import { AuthTextField } from '../../components/auth/AuthTextField';
 
@@ -24,7 +26,8 @@ export function LoginPage({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errorMessage, setErrorMessage] = useState(initialError);
-  const [submitting, setSubmitting] = useState(false);
+  const [loadingAction, setLoadingAction] = useState<'password' | 'google' | null>(null);
+  const submitting = loadingAction !== null;
 
   useEffect(() => {
     setErrorMessage(initialError);
@@ -32,22 +35,24 @@ export function LoginPage({
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setSubmitting(true);
+    setErrorMessage('');
+    setLoadingAction('password');
     try {
       setErrorMessage((await onLogin(email, password)) ?? '');
     } finally {
-      setSubmitting(false);
+      setLoadingAction(null);
     }
   };
   const handleBrowseAsGuest = () => {
     setErrorMessage(onBrowseAsGuest() ?? '');
   };
   const handleGoogleLogin = async () => {
-    setSubmitting(true);
+    setErrorMessage('');
+    setLoadingAction('google');
     try {
       setErrorMessage((await onGoogleLogin('')) ?? '');
     } finally {
-      setSubmitting(false);
+      setLoadingAction(null);
     }
   };
 
@@ -68,7 +73,7 @@ export function LoginPage({
         </p>
       }
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} aria-busy={submitting} className="space-y-4">
         <AuthTextField
           id="login-email"
           label="Email"
@@ -76,6 +81,7 @@ export function LoginPage({
           autoComplete="email"
           value={email}
           onChange={setEmail}
+          disabled={submitting}
         />
         <AuthTextField
           id="login-password"
@@ -85,13 +91,15 @@ export function LoginPage({
           minLength={8}
           value={password}
           onChange={setPassword}
+          disabled={submitting}
         />
         {backendMode && (
           <>
             <button
               type="button"
+              disabled={submitting}
               onClick={onOpenForgotPassword}
-              className="text-xs font-semibold text-[#1D4ED8] hover:underline cursor-pointer"
+              className="text-xs font-semibold text-[#1D4ED8] hover:underline disabled:opacity-50 cursor-pointer"
             >
               Lupa kata sandi?
             </button>
@@ -101,18 +109,31 @@ export function LoginPage({
           Prototipe demo: email dipakai untuk memilih akun. Kata sandi belum
           diverifikasi dan tidak disimpan.
         </p>}
+        {loadingAction === 'password' && (
+          <AuthLoadingNotice
+            title="Memeriksa akunmu..."
+            description="Kami sedang memverifikasi email dan kata sandi. Mohon tunggu sebentar."
+          />
+        )}
+        {loadingAction === 'google' && (
+          <AuthLoadingNotice
+            title="Menghubungkan ke Google..."
+            description="Selesaikan pilihan akun di jendela Google yang terbuka."
+          />
+        )}
         {errorMessage && (
           <p role="alert" className="text-xs text-red-700">
             {errorMessage}
           </p>
         )}
-        <button
+        <AuthActionButton
           type="submit"
+          loading={loadingAction === 'password'}
           disabled={submitting}
-          className="w-full rounded-md bg-[#1D4ED8] px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 cursor-pointer"
+          loadingLabel="Memeriksa akun..."
         >
-          {submitting ? 'Memproses...' : 'Masuk'}
-        </button>
+          Masuk
+        </AuthActionButton>
         {backendMode && (
           <>
             <div className="flex items-center gap-3 text-[11px] text-zinc-400">
@@ -120,20 +141,22 @@ export function LoginPage({
               atau
               <span className="h-px flex-1 bg-zinc-200" />
             </div>
-            <button
-              type="button"
+            <AuthActionButton
               onClick={() => void handleGoogleLogin()}
+              loading={loadingAction === 'google'}
               disabled={submitting}
-              className="w-full rounded-md border border-zinc-300 bg-white px-4 py-2.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-60 cursor-pointer"
+              loadingLabel="Menghubungkan ke Google..."
+              variant="secondary"
             >
-              {submitting ? 'Menghubungkan...' : 'Lanjutkan dengan Google'}
-            </button>
+              Lanjutkan dengan Google
+            </AuthActionButton>
           </>
         )}
         {!backendMode && <button
           type="button"
           onClick={handleBrowseAsGuest}
-          className="w-full rounded-md border border-zinc-300 bg-white px-4 py-2.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 cursor-pointer"
+          disabled={submitting}
+          className="w-full rounded-md border border-zinc-300 bg-white px-4 py-2.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-60 cursor-pointer"
         >
           Jelajahi sebagai tamu
         </button>}

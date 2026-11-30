@@ -1,4 +1,6 @@
 import { FormEvent, useState } from 'react';
+import { AuthActionButton } from '../../components/auth/AuthActionButton';
+import { AuthLoadingNotice } from '../../components/auth/AuthLoadingNotice';
 import { AuthPageLayout } from '../../components/auth/AuthPageLayout';
 import { AuthTextField } from '../../components/auth/AuthTextField';
 
@@ -39,7 +41,7 @@ export function ForgotPasswordPage({ onSendReset, onBack }: ForgotPasswordPagePr
         </p>
       }
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} aria-busy={submitting} className="space-y-4">
         <AuthTextField
           id="reset-email"
           label="Email"
@@ -47,23 +49,30 @@ export function ForgotPasswordPage({ onSendReset, onBack }: ForgotPasswordPagePr
           autoComplete="email"
           value={email}
           onChange={setEmail}
+          disabled={submitting}
         />
         <p className="rounded-md border border-blue-100 bg-blue-50 px-3 py-2 text-xs leading-relaxed text-blue-800">
           Reset menggunakan tautan aman dari Firebase, bukan kode OTP.
         </p>
+        {submitting && (
+          <AuthLoadingNotice
+            title="Mengirim tautan reset..."
+            description="Kami sedang memproses permintaanmu. Tunggu sebentar, ya."
+          />
+        )}
         {errorMessage && <p role="alert" className="text-xs text-red-700">{errorMessage}</p>}
         {sent && (
           <p role="status" className="text-xs text-emerald-700">
             Jika email terdaftar, tautan reset akan segera dikirim. Periksa juga folder spam.
           </p>
         )}
-        <button
+        <AuthActionButton
           type="submit"
-          disabled={submitting}
-          className="w-full rounded-md bg-[#1D4ED8] px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-60 cursor-pointer"
+          loading={submitting}
+          loadingLabel="Mengirim tautan..."
         >
-          {submitting ? 'Mengirim...' : 'Kirim tautan reset'}
-        </button>
+          Kirim tautan reset
+        </AuthActionButton>
       </form>
     </AuthPageLayout>
   );

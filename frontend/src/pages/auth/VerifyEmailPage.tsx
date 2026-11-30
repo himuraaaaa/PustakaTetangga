@@ -1,4 +1,6 @@
 import { FormEvent, useEffect, useState } from 'react';
+import { AuthActionButton } from '../../components/auth/AuthActionButton';
+import { AuthLoadingNotice } from '../../components/auth/AuthLoadingNotice';
 import { AuthPageLayout } from '../../components/auth/AuthPageLayout';
 import { AuthTextField } from '../../components/auth/AuthTextField';
 
@@ -22,14 +24,15 @@ export function VerifyEmailPage({
   const [city, setCity] = useState(initialCity);
   const [errorMessage, setErrorMessage] = useState('');
   const [notice, setNotice] = useState('');
-  const [submitting, setSubmitting] = useState(false);
+  const [loadingAction, setLoadingAction] = useState<'resend' | 'check' | null>(null);
+  const submitting = loadingAction !== null;
 
   useEffect(() => {
     if (initialError) setErrorMessage(initialError);
   }, [initialError]);
 
   const handleResend = async () => {
-    setSubmitting(true);
+    setLoadingAction('resend');
     setErrorMessage('');
     setNotice('');
     try {
@@ -37,19 +40,19 @@ export function VerifyEmailPage({
       setErrorMessage(error ?? '');
       if (!error) setNotice('Tautan verifikasi telah dikirim ulang. Periksa inbox dan folder spam.');
     } finally {
-      setSubmitting(false);
+      setLoadingAction(null);
     }
   };
 
   const handleCheck = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setSubmitting(true);
+    setLoadingAction('check');
     setErrorMessage('');
     setNotice('');
     try {
       setErrorMessage((await onCheckVerified(city)) ?? '');
     } finally {
-      setSubmitting(false);
+      setLoadingAction(null);
     }
   };
 
@@ -66,7 +69,7 @@ export function VerifyEmailPage({
         </p>
       }
     >
-      <form onSubmit={handleCheck} className="space-y-4">
+      <form onSubmit={handleCheck} aria-busy={submitting} className="space-y-4">
         <AuthTextField
           id="verify-city"
           label="Kota"
@@ -74,27 +77,42 @@ export function VerifyEmailPage({
           autoComplete="address-level2"
           value={city}
           onChange={setCity}
+          disabled={submitting}
         />
         <p className="text-xs leading-relaxed text-zinc-500">
           Setelah mengklik tautan, tekan tombol di bawah untuk melanjutkan. Data akun lama dengan email yang sama akan tetap terhubung.
         </p>
+        {loadingAction === 'check' && (
+          <AuthLoadingNotice
+            title="Memeriksa verifikasi email..."
+            description="Kami sedang mengecek status akunmu. Proses ini hanya sebentar."
+          />
+        )}
+        {loadingAction === 'resend' && (
+          <AuthLoadingNotice
+            title="Mengirim ulang tautan..."
+            description="Tautan verifikasi baru sedang dikirim ke emailmu."
+          />
+        )}
         {errorMessage && <p role="alert" className="text-xs text-red-700">{errorMessage}</p>}
         {notice && <p role="status" className="text-xs text-emerald-700">{notice}</p>}
-        <button
+        <AuthActionButton
           type="submit"
           disabled={submitting}
-          className="w-full rounded-md bg-[#1D4ED8] px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-60 cursor-pointer"
+          loading={loadingAction === 'check'}
+          loadingLabel="Memeriksa email..."
         >
-          {submitting ? 'Memeriksa...' : 'Saya sudah verifikasi'}
-        </button>
-        <button
-          type="button"
+          Saya sudah verifikasi
+        </AuthActionButton>
+        <AuthActionButton
           onClick={() => void handleResend()}
           disabled={submitting}
-          className="w-full rounded-md border border-zinc-300 bg-white px-4 py-2.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-60 cursor-pointer"
+          loading={loadingAction === 'resend'}
+          loadingLabel="Mengirim ulang..."
+          variant="secondary"
         >
           Kirim ulang tautan verifikasi
-        </button>
+        </AuthActionButton>
       </form>
     </AuthPageLayout>
   );

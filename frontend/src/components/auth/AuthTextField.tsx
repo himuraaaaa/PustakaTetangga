@@ -7,6 +7,7 @@ interface AuthTextFieldProps {
   onChange: (value: string) => void;
   minLength?: number;
   required?: boolean;
+  disabled?: boolean;
 }
 
 export function AuthTextField({
@@ -18,6 +19,7 @@ export function AuthTextField({
   onChange,
   minLength,
   required = true,
+  disabled = false,
 }: AuthTextFieldProps) {
   return (
     <div className="space-y-1.5">
@@ -28,11 +30,12 @@ export function AuthTextField({
         id={id}
         type={type}
         required={required}
+        disabled={disabled}
         minLength={minLength}
         autoComplete={autoComplete}
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="w-full rounded-md border border-zinc-300 bg-white px-3 py-2.5 text-sm text-zinc-900 focus:border-[#1D4ED8] focus:outline-none"
+        className="w-full rounded-md border border-zinc-300 bg-white px-3 py-2.5 text-sm text-zinc-900 focus:border-[#1D4ED8] focus:outline-none disabled:cursor-not-allowed disabled:bg-zinc-50 disabled:text-zinc-500"
       />
     </div>
   );

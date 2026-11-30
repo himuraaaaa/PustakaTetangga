@@ -1,4 +1,6 @@
 import { FormEvent, useState } from 'react';
+import { AuthActionButton } from '../../components/auth/AuthActionButton';
+import { AuthLoadingNotice } from '../../components/auth/AuthLoadingNotice';
 import { AuthPageLayout } from '../../components/auth/AuthPageLayout';
 import { AuthTextField } from '../../components/auth/AuthTextField';
 import { DemoRegistration } from '../../features/auth/types';
@@ -24,7 +26,8 @@ export function RegisterPage({
   const [password, setPassword] = useState('');
   const [passwordConfirmation, setPasswordConfirmation] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
-  const [submitting, setSubmitting] = useState(false);
+  const [loadingAction, setLoadingAction] = useState<'register' | 'google' | null>(null);
+  const submitting = loadingAction !== null;
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -32,11 +35,12 @@ export function RegisterPage({
       setErrorMessage('Konfirmasi kata sandi belum cocok.');
       return;
     }
-    setSubmitting(true);
+    setErrorMessage('');
+    setLoadingAction('register');
     try {
       setErrorMessage((await onRegister({ name, email, city, password })) ?? '');
     } finally {
-      setSubmitting(false);
+      setLoadingAction(null);
     }
   };
 
@@ -44,11 +48,12 @@ export function RegisterPage({
     setErrorMessage(onBrowseAsGuest() ?? '');
   };
   const handleGoogleLogin = async () => {
-    setSubmitting(true);
+    setErrorMessage('');
+    setLoadingAction('google');
     try {
       setErrorMessage((await onGoogleLogin(city)) ?? '');
     } finally {
-      setSubmitting(false);
+      setLoadingAction(null);
     }
   };
 
@@ -71,7 +76,7 @@ export function RegisterPage({
         </p>
       }
     >
-      <form onSubmit={handleSubmit} className="space-y-3.5">
+      <form onSubmit={handleSubmit} aria-busy={submitting} className="space-y-3.5">
         <AuthTextField
           id="register-name"
           label="Nama lengkap"
@@ -79,6 +84,7 @@ export function RegisterPage({
           autoComplete="name"
           value={name}
           onChange={setName}
+          disabled={submitting}
         />
         <AuthTextField
           id="register-email"
@@ -87,6 +93,7 @@ export function RegisterPage({
           autoComplete="email"
           value={email}
           onChange={setEmail}
+          disabled={submitting}
         />
         <AuthTextField
           id="register-city"
@@ -96,6 +103,7 @@ export function RegisterPage({
           value={city}
           onChange={setCity}
           required={false}
+          disabled={submitting}
         />
         <AuthTextField
           id="register-password"
@@ -105,6 +113,7 @@ export function RegisterPage({
           minLength={8}
           value={password}
           onChange={setPassword}
+          disabled={submitting}
         />
         <AuthTextField
           id="register-password-confirmation"
@@ -114,23 +123,39 @@ export function RegisterPage({
           minLength={8}
           value={passwordConfirmation}
           onChange={setPasswordConfirmation}
+          disabled={submitting}
         />
         {!backendMode && <p className="rounded-md border border-blue-100 bg-blue-50 px-3 py-2 text-[11px] leading-relaxed text-blue-800">
           Prototipe demo: akun disimpan di browser ini. Kata sandi hanya untuk
           pratinjau form, tidak diverifikasi atau disimpan.
         </p>}
+        {loadingAction === 'register' && (
+          <AuthLoadingNotice
+            title="Menyiapkan akunmu..."
+            description={backendMode
+              ? 'Kami sedang membuat akun dan mengirim tautan verifikasi ke email.'
+              : 'Kami sedang menyiapkan akun demo di perangkat ini.'}
+          />
+        )}
+        {loadingAction === 'google' && (
+          <AuthLoadingNotice
+            title="Menghubungkan ke Google..."
+            description="Selesaikan pilihan akun di jendela Google yang terbuka."
+          />
+        )}
         {errorMessage && (
           <p role="alert" className="text-xs text-red-700">
             {errorMessage}
           </p>
         )}
-        <button
+        <AuthActionButton
           type="submit"
           disabled={submitting}
-          className="w-full rounded-md bg-[#1D4ED8] px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 cursor-pointer"
+          loading={loadingAction === 'register'}
+          loadingLabel="Menyiapkan akun..."
         >
-          {submitting ? 'Memproses...' : backendMode ? 'Kirim tautan verifikasi' : 'Buat akun demo'}
-        </button>
+          {backendMode ? 'Kirim tautan verifikasi' : 'Buat akun demo'}
+        </AuthActionButton>
         {backendMode && (
           <>
             <div className="flex items-center gap-3 text-[11px] text-zinc-400">
@@ -138,20 +163,22 @@ export function RegisterPage({
               atau
               <span className="h-px flex-1 bg-zinc-200" />
             </div>
-            <button
-              type="button"
+            <AuthActionButton
               onClick={() => void handleGoogleLogin()}
               disabled={submitting}
-              className="w-full rounded-md border border-zinc-300 bg-white px-4 py-2.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-60 cursor-pointer"
+              loading={loadingAction === 'google'}
+              loadingLabel="Menghubungkan ke Google..."
+              variant="secondary"
             >
-              {submitting ? 'Menghubungkan...' : 'Lanjutkan dengan Google'}
-            </button>
+              Lanjutkan dengan Google
+            </AuthActionButton>
           </>
         )}
         {!backendMode && <button
           type="button"
           onClick={handleBrowseAsGuest}
-          className="w-full rounded-md border border-zinc-300 bg-white px-4 py-2.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 cursor-pointer"
+          disabled={submitting}
+          className="w-full rounded-md border border-zinc-300 bg-white px-4 py-2.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-60 cursor-pointer"
         >
           Jelajahi sebagai tamu
         </button>}
