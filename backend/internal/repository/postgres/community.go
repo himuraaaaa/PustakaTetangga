@@ -83,7 +83,8 @@ func (p *Postgres) MarkNotificationRead(ctx context.Context, notificationID, use
 
 func (p *Postgres) ListReputationEvents(ctx context.Context, userID string) ([]domain.ReputationEvent, error) {
 	rows, err := p.db.QueryContext(ctx, `
-		SELECT id::text, user_id::text, loan_id::text, delta, reason, created_at
+		SELECT id::text, user_id::text, loan_id::text, counterparty_id::text, event_type,
+			delta, score_before, score_after, pair_counted, reason, created_at
 		FROM reputation_events WHERE user_id=$1 ORDER BY created_at DESC LIMIT 200`, userID)
 	if err != nil {
 		return nil, normalizeDBError(err)
@@ -92,7 +93,8 @@ func (p *Postgres) ListReputationEvents(ctx context.Context, userID string) ([]d
 	items := make([]domain.ReputationEvent, 0)
 	for rows.Next() {
 		var item domain.ReputationEvent
-		if err := rows.Scan(&item.ID, &item.UserID, &item.LoanID, &item.Delta, &item.Reason, &item.CreatedAt); err != nil {
+		if err := rows.Scan(&item.ID, &item.UserID, &item.LoanID, &item.CounterpartyID, &item.EventType,
+			&item.Delta, &item.ScoreBefore, &item.ScoreAfter, &item.PairCounted, &item.Reason, &item.CreatedAt); err != nil {
 			return nil, err
 		}
 		items = append(items, item)

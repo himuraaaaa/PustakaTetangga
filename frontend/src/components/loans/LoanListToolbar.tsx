@@ -1,11 +1,12 @@
 import { ArrowUpRight, Search, X } from 'lucide-react';
-import { LENDING_CONFIG } from '../../engine/lendingEngine';
 import { LoanPerspective, StatusFilter } from './loanTypes';
 import { STATUS_TABS } from './loanUtils';
 
 interface LoanListToolbarProps {
   perspective: LoanPerspective;
   activeUserLoanCount: number;
+  activeUserLoanLimit: number;
+  activeUserTier: string;
   pendingActionCount: number;
   totalLoanCount: number;
   searchQuery: string;
@@ -19,6 +20,8 @@ interface LoanListToolbarProps {
 export function LoanListToolbar({
   perspective,
   activeUserLoanCount,
+  activeUserLoanLimit,
+  activeUserTier,
   pendingActionCount,
   totalLoanCount,
   searchQuery,
@@ -49,9 +52,10 @@ export function LoanListToolbar({
               <span className="text-xs text-zinc-500 tabular-nums">
                 Kuota pinjam aktif:{' '}
                 <strong className="font-semibold text-zinc-900">
-                  {activeUserLoanCount}/{LENDING_CONFIG.MAX_ACTIVE_LOANS_PER_USER}
+                  {activeUserLoanCount}/{activeUserLoanLimit}
                 </strong>
               </span>
+              <span className="text-[11px] text-zinc-400">Tier {activeUserTier}</span>
               {pendingActionCount > 0 && (
                 <span className="inline-flex items-center rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-[#1D4ED8] tabular-nums">
                   {pendingActionCount} siap konfirmasi terima

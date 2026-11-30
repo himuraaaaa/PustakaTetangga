@@ -65,6 +65,22 @@ func (a *API) returnLoan(c *gin.Context) {
 	a.loanAction(c, a.lending.ReturnLoan)
 }
 
+func (a *API) rateLoan(c *gin.Context) {
+	var body struct {
+		Score int `json:"score" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		respondError(c, domain.ErrInvalid)
+		return
+	}
+	item, err := a.lending.RateLoan(c.Request.Context(), actorID(c), c.Param("id"), body.Score)
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	respond(c, http.StatusOK, item)
+}
+
 type loanActionFunc func(ctx context.Context, actorID, loanID string) (domain.Loan, error)
 
 func (a *API) rejectLoan(c *gin.Context) {

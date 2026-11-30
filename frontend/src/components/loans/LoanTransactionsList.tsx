@@ -1,4 +1,5 @@
 import { AppState, Loan } from '../../types/p2p';
+import { getReputationTier } from '../../engine/lendingEngine';
 import { LoanPerspective, StatusFilter } from './loanTypes';
 import { LoanEmptyState } from './LoanEmptyState';
 import { LoanListToolbar } from './LoanListToolbar';
@@ -51,11 +52,15 @@ export function LoanTransactionsList({
   onReturn,
   onNavigateCatalog,
 }: LoanTransactionsListProps) {
+  const activeUser = state.users.find((user) => user.id === state.active_user_id);
+  const tier = getReputationTier(activeUser?.reputation_score ?? 100);
   return (
     <div className="space-y-4">
       <LoanListToolbar
         perspective={perspective}
         activeUserLoanCount={activeUserLoanCount}
+        activeUserLoanLimit={tier.maxActiveLoans}
+        activeUserTier={tier.name}
         pendingActionCount={pendingActionCount}
         totalLoanCount={scopedLoanCount}
         searchQuery={searchQuery}

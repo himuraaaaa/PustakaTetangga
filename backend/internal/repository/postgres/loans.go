@@ -10,8 +10,9 @@ func (p *Postgres) ListLoans(ctx context.Context, userID, status string) ([]doma
 	rows, err := p.db.QueryContext(ctx, `
 		SELECT l.id::text, l.copy_id::text, l.borrower_id::text, l.status, l.duration_days, l.requested_at,
 			l.approved_at, l.owner_confirmed_at, l.borrower_confirmed_at, l.handed_over_at,
-			l.due_date, l.returned_at, l.extended_count, l.extension_requested, l.reject_reason
+			l.due_date, l.returned_at, l.extended_count, l.extension_requested, l.reject_reason, r.score
 		FROM loans l JOIN book_copies c ON c.id=l.copy_id
+		LEFT JOIN loan_ratings r ON r.loan_id=l.id
 		WHERE ($1 = '' OR l.borrower_id=$1::uuid OR c.owner_id=$1::uuid)
 			AND ($2 = '' OR l.status=$2)
 		ORDER BY l.requested_at DESC`, userID, status)
@@ -34,8 +35,8 @@ func (p *Postgres) ListAdminLoans(ctx context.Context) ([]domain.Loan, error) {
 	rows, err := p.db.QueryContext(ctx, `
 		SELECT id::text, copy_id::text, borrower_id::text, status, duration_days, requested_at,
 			approved_at, owner_confirmed_at, borrower_confirmed_at, handed_over_at,
-			due_date, returned_at, extended_count, extension_requested, reject_reason
-		FROM loans ORDER BY requested_at DESC`)
+			due_date, returned_at, extended_count, extension_requested, reject_reason, r.score
+		FROM loans l LEFT JOIN loan_ratings r ON r.loan_id=l.id ORDER BY requested_at DESC`)
 	if err != nil {
 		return nil, normalizeDBError(err)
 	}
@@ -55,8 +56,8 @@ func (p *Postgres) GetLoan(ctx context.Context, id string) (domain.Loan, error) 
 	return scanLoan(p.db.QueryRowContext(ctx, `
 		SELECT id::text, copy_id::text, borrower_id::text, status, duration_days, requested_at,
 			approved_at, owner_confirmed_at, borrower_confirmed_at, handed_over_at,
-			due_date, returned_at, extended_count, extension_requested, reject_reason
-		FROM loans WHERE id=$1`, id))
+			due_date, returned_at, extended_count, extension_requested, reject_reason, r.score
+		FROM loans l LEFT JOIN loan_ratings r ON r.loan_id=l.id WHERE l.id=$1`, id))
 }
 
 func (p *Postgres) ListLoanEvents(ctx context.Context, loanID string) ([]domain.LoanEvent, error) {

@@ -9,11 +9,13 @@ export function MyReputationView({
   profileUser,
   metrics,
   events,
+  activeLoanCount,
   onBack,
 }: {
   profileUser: User;
   metrics: ProfileMetrics;
   events: ReputationEvent[];
+  activeLoanCount: number;
   onBack: () => void;
 }) {
   return (
@@ -26,7 +28,7 @@ export function MyReputationView({
         <ArrowLeft className="h-4 w-4" />
         Kembali ke Profil Saya
       </button>
-      <ProfileReputationScore profileUser={profileUser} />
+      <ProfileReputationScore profileUser={profileUser} activeLoanCount={activeLoanCount} />
       <section className="rounded-lg border border-[#E6E4DD] bg-white p-5">
         <div className="mb-4 flex items-center gap-2">
           <ShieldCheck className="h-4 w-4 text-[#1D4ED8]" />

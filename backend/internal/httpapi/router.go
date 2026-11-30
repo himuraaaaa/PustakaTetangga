@@ -68,6 +68,7 @@ func (a *API) registerProtectedRoutes(v1 *gin.RouterGroup) {
 	v1.POST("/loans/:id/extension", a.requestExtension)
 	v1.POST("/loans/:id/extension/resolve", a.resolveExtension)
 	v1.POST("/loans/:id/return", a.returnLoan)
+	v1.POST("/loans/:id/rating", a.rateLoan)
 	v1.GET("/notifications", a.notifications)
 	v1.PATCH("/notifications/:id/read", a.markNotificationRead)
 	v1.POST("/notifications/read-all", a.markAllNotificationsRead)

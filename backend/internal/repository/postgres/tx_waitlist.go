@@ -33,8 +33,9 @@ func (t *postgresTx) OverdueLoans(now time.Time) ([]domain.Loan, error) {
 	rows, err := t.tx.QueryContext(t.ctx, `
 		SELECT id::text,copy_id::text,borrower_id::text,status,duration_days,requested_at,
 			approved_at,owner_confirmed_at,borrower_confirmed_at,handed_over_at,due_date,
-			returned_at,extended_count,extension_requested,reject_reason
-		FROM loans WHERE status='handed_over' AND due_date < $1 FOR UPDATE`, now)
+			returned_at,extended_count,extension_requested,reject_reason,r.score
+		FROM loans l LEFT JOIN loan_ratings r ON r.loan_id=l.id
+		WHERE l.status='handed_over' AND l.due_date < $1 FOR UPDATE OF l`, now)
 	if err != nil {
 		return nil, normalizeDBError(err)
 	}
@@ -54,8 +55,9 @@ func (t *postgresTx) DueSoonLoans(now, until time.Time) ([]domain.Loan, error) {
 	rows, err := t.tx.QueryContext(t.ctx, `
 		SELECT id::text,copy_id::text,borrower_id::text,status,duration_days,requested_at,
 			approved_at,owner_confirmed_at,borrower_confirmed_at,handed_over_at,due_date,
-			returned_at,extended_count,extension_requested,reject_reason
-		FROM loans WHERE status='handed_over' AND due_date >= $1 AND due_date <= $2`, now, until)
+			returned_at,extended_count,extension_requested,reject_reason,r.score
+		FROM loans l LEFT JOIN loan_ratings r ON r.loan_id=l.id
+		WHERE l.status='handed_over' AND l.due_date >= $1 AND l.due_date <= $2`, now, until)
 	if err != nil {
 		return nil, normalizeDBError(err)
 	}

@@ -1,18 +1,84 @@
 import { AppState, LoanStatus } from '../../../types/p2p';
 import { addDaysIso, getBookTitleForCopy, pushEvent, pushNotification } from './utils';
+import { applyReputationChange } from './reputation';
 
 export function runOverdueCron(state: AppState): {
   state: AppState;
   overdueTransitioned: number;
   remindersSent: number;
+  ghostPenalties: number;
 } {
   const now = state.simulated_now;
   let overdueTransitioned = 0;
   let remindersSent = 0;
+  let ghostPenalties = 0;
 
   let updatedLoans = [...state.loans];
   let updatedEvents = [...state.loan_events];
   let updatedNotifications = [...state.notifications];
+  let updatedUsers = [...state.users];
+  let updatedReputationEvents = [...state.reputation_events];
+
+  for (const loan of state.loans) {
+    if (
+      loan.status !== 'approved' ||
+      !loan.approved_at ||
+      new Date(loan.approved_at).getTime() > new Date(now).getTime() - 48 * 60 * 60 * 1000
+    ) continue;
+
+    const copy = state.book_copies.find((candidate) => candidate.id === loan.copy_id);
+    if (!copy) continue;
+    const participants = [
+      { userId: loan.borrower_id, counterpartyId: copy.owner_id, confirmed: loan.borrower_confirmed_at },
+      { userId: copy.owner_id, counterpartyId: loan.borrower_id, confirmed: loan.owner_confirmed_at },
+    ];
+    for (const participant of participants) {
+      if (
+        participant.confirmed ||
+        updatedReputationEvents.some((event) =>
+          event.loan_id === loan.id && event.user_id === participant.userId &&
+          event.event_type === 'handover_ghost'
+        )
+      ) continue;
+      const user = updatedUsers.find((candidate) => candidate.id === participant.userId);
+      if (!user) continue;
+      const scoringState = { ...state, users: updatedUsers, reputation_events: updatedReputationEvents };
+      const title = getBookTitleForCopy(state, copy.id);
+      const change = applyReputationChange(
+        scoringState,
+        user,
+        participant.counterpartyId,
+        loan.id,
+        'handover_ghost',
+        `Tidak mengonfirmasi serah-terima "${title}" dalam 48 jam.`,
+        -1,
+        false,
+        now,
+      );
+      updatedUsers = updatedUsers.map((candidate) =>
+        candidate.id === user.id ? { ...candidate, reputation_score: change.score } : candidate
+      );
+      updatedReputationEvents = [change.event, ...updatedReputationEvents];
+      updatedEvents = pushEvent(
+        updatedEvents,
+        loan.id,
+        'system_cron',
+        'approved',
+        'approved',
+        `${user.name} dikenai penalti ghosting karena belum mengonfirmasi dalam 48 jam.`,
+        now,
+      );
+      updatedNotifications = pushNotification(
+        updatedNotifications,
+        user.id,
+        'reputation_changed',
+        loan.id,
+        `Kamu belum mengonfirmasi serah-terima "${title}" dalam 48 jam. Reputasi berubah ${change.event.delta}.`,
+        now,
+      );
+      ghostPenalties += 1;
+    }
+  }
 
   updatedLoans = updatedLoans.map((loan) => {
     if (loan.status !== 'handed_over' || !loan.due_date) {
@@ -89,16 +155,19 @@ export function runOverdueCron(state: AppState): {
     state: {
       ...state,
       loans: updatedLoans,
+      users: updatedUsers,
       loan_events: updatedEvents,
+      reputation_events: updatedReputationEvents,
       notifications: updatedNotifications,
     },
+    ghostPenalties,
   };
 }
 
 export function advanceSimulatedClock(
   state: AppState,
   days: number
-): { state: AppState; overdueTransitioned: number; remindersSent: number } {
+): { state: AppState; overdueTransitioned: number; remindersSent: number; ghostPenalties: number } {
   const nextNow = addDaysIso(state.simulated_now, days);
   const withNextClock: AppState = {
     ...state,

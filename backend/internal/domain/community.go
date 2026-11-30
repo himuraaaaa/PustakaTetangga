@@ -21,12 +21,17 @@ type WaitlistEntry struct {
 }
 
 type ReputationEvent struct {
-	ID        string    `json:"id"`
-	UserID    string    `json:"user_id"`
-	LoanID    *string   `json:"loan_id"`
-	Delta     int       `json:"delta"`
-	Reason    string    `json:"reason"`
-	CreatedAt time.Time `json:"created_at"`
+	ID             string    `json:"id"`
+	UserID         string    `json:"user_id"`
+	LoanID         *string   `json:"loan_id"`
+	CounterpartyID *string   `json:"counterparty_id"`
+	EventType      string    `json:"event_type"`
+	Delta          int       `json:"delta"`
+	ScoreBefore    *int      `json:"score_before"`
+	ScoreAfter     *int      `json:"score_after"`
+	PairCounted    bool      `json:"pair_counted"`
+	Reason         string    `json:"reason"`
+	CreatedAt      time.Time `json:"created_at"`
 }
 
 type Notification struct {

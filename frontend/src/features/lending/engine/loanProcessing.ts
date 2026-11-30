@@ -1,5 +1,6 @@
 import { ActionResult, AppState, LoanStatus } from '../../../types/p2p';
 import { getBookTitleForCopy, pushEvent, pushNotification } from './utils';
+import { applyReputationChange } from './reputation';
 
 export function approveLoan(state: AppState, actorId: string, loanId: string): ActionResult {
   const loan = state.loans.find((l) => l.id === loanId);
@@ -134,6 +135,37 @@ export function cancelLoan(state: AppState, actorId: string, loanId: string): Ac
   const now = state.simulated_now;
   const title = getBookTitleForCopy(state, loan.copy_id);
   const prevStatus = loan.status;
+  let updatedUsers = state.users;
+  let updatedReputationEvents = state.reputation_events;
+  let updatedNotifications = state.notifications;
+
+  if (prevStatus === 'approved' && copy) {
+    const borrower = state.users.find((user) => user.id === loan.borrower_id);
+    if (!borrower) return { ok: false, state, message: 'Data peminjam tidak ditemukan.' };
+    const change = applyReputationChange(
+      state,
+      borrower,
+      copy.owner_id,
+      loanId,
+      'cancel_after_approval',
+      `Membatalkan pinjaman "${title}" setelah disetujui.`,
+      -3,
+      false,
+      now,
+    );
+    updatedUsers = state.users.map((user) =>
+      user.id === borrower.id ? { ...user, reputation_score: change.score } : user
+    );
+    updatedReputationEvents = [change.event, ...state.reputation_events];
+    updatedNotifications = pushNotification(
+      updatedNotifications,
+      borrower.id,
+      'reputation_changed',
+      loanId,
+      `Pembatalan setelah disetujui mengubah reputasi ${change.event.delta}.`,
+      now,
+    );
+  }
 
   const updatedLoans = state.loans.map((l) =>
     l.id === loanId ? { ...l, status: 'cancelled' as LoanStatus } : l
@@ -149,7 +181,6 @@ export function cancelLoan(state: AppState, actorId: string, loanId: string): Ac
     now
   );
 
-  let updatedNotifications = state.notifications;
   if (copy) {
     updatedNotifications = pushNotification(
       updatedNotifications,
@@ -167,8 +198,10 @@ export function cancelLoan(state: AppState, actorId: string, loanId: string): Ac
     message: 'Pengajuan pinjaman berhasil dibatalkan.',
     state: {
       ...state,
+      users: updatedUsers,
       loans: updatedLoans,
       loan_events: updatedEvents,
+      reputation_events: updatedReputationEvents,
       notifications: updatedNotifications,
     },
   };

@@ -65,6 +65,7 @@ export interface Loan {
   extended_count: number;
   extension_requested: boolean;
   reject_reason: string | null;
+  owner_rating?: number | null;
 }
 
 export interface LoanEvent {
@@ -89,7 +90,12 @@ export interface ReputationEvent {
   id: string;
   user_id: string;
   loan_id: string | null;
+  counterparty_id?: string | null;
+  event_type?: string;
   delta: number;
+  score_before?: number | null;
+  score_after?: number | null;
+  pair_counted?: boolean;
   reason: string;
   created_at: string;
 }
@@ -105,6 +111,8 @@ export type NotificationType =
   | 'extension_approved'
   | 'extension_rejected'
   | 'loan_returned'
+  | 'loan_rated'
+  | 'reputation_changed'
   | 'waitlist_available'
   | 'due_soon'
   | 'overdue_alert';

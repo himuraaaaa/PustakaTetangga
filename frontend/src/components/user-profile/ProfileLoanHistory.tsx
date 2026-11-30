@@ -1,4 +1,5 @@
-import { Award, BookOpen, CheckCircle2, Clock } from 'lucide-react';
+import { Award, BookOpen, CheckCircle2, Clock, Star } from 'lucide-react';
+import { useState } from 'react';
 import { getDaysDiff } from '../../engine/lendingEngine';
 import { AppState, Loan } from '../../types/p2p';
 import { formatDateId } from '../../utils/format';
@@ -14,6 +15,7 @@ export function ProfileLoanHistory({
   historyTab,
   onHistoryTabChange,
   onNavigateCatalog,
+  onRateLoan,
   fullWidth = false,
 }: {
   state: AppState;
@@ -21,8 +23,10 @@ export function ProfileLoanHistory({
   historyTab: HistoryTab;
   onHistoryTabChange: (tab: HistoryTab) => void;
   onNavigateCatalog: () => void;
+  onRateLoan?: (loanId: string, score: number) => void;
   fullWidth?: boolean;
 }) {
+  const [ratingSelections, setRatingSelections] = useState<Record<string, string>>({});
   const activeLoans: Loan[] =
     historyTab === 'borrowed' ? metrics.borrowedLoans : metrics.lentLoans;
   return (
@@ -147,10 +151,14 @@ export function ProfileLoanHistory({
                   {reputationEvent && (
                     <span
                       className={`font-mono font-bold tabular-nums ${
-                        reputationEvent.delta >= 0 ? 'text-emerald-700' : 'text-red-700'
+                        reputationEvent.delta > 0
+                          ? 'text-emerald-700'
+                          : reputationEvent.delta < 0
+                            ? 'text-red-700'
+                            : 'text-zinc-500'
                       }`}
                     >
-                      Skor {reputationEvent.delta >= 0
+                      Skor {reputationEvent.delta > 0
                         ? `+${reputationEvent.delta}`
                         : reputationEvent.delta}
                     </span>
@@ -159,6 +167,44 @@ export function ProfileLoanHistory({
                     <span className="font-mono text-[11px] text-zinc-400 tabular-nums">
                       Kembali {formatDateId(loan.returned_at)}
                     </span>
+                  )}
+                  {historyTab === 'lent' && loan.status === 'returned' && onRateLoan && (
+                    loan.owner_rating != null ? (
+                      <span className="inline-flex items-center gap-1 font-medium text-amber-700">
+                        <Star className="h-3 w-3 fill-current" />
+                        Penilaian diberikan: {loan.owner_rating}/5
+                      </span>
+                    ) : (
+                      <div className="flex items-center gap-2">
+                        <label htmlFor={`loan-rating-${loan.id}`} className="sr-only">
+                          Nilai peminjam dari 1 sampai 5
+                        </label>
+                        <select
+                          id={`loan-rating-${loan.id}`}
+                          value={ratingSelections[loan.id] ?? ''}
+                          onChange={(event) => setRatingSelections((current) => ({
+                            ...current,
+                            [loan.id]: event.target.value,
+                          }))}
+                          className="rounded border border-zinc-300 bg-white px-2 py-1 text-[11px] text-zinc-700"
+                        >
+                          <option value="">Pilih rating</option>
+                          <option value="1">1 · Sangat buruk</option>
+                          <option value="2">2 · Kurang</option>
+                          <option value="3">3 · Cukup</option>
+                          <option value="4">4 · Baik</option>
+                          <option value="5">5 · Sangat baik</option>
+                        </select>
+                        <button
+                          type="button"
+                          disabled={!ratingSelections[loan.id]}
+                          onClick={() => onRateLoan(loan.id, Number(ratingSelections[loan.id]))}
+                          className="rounded bg-[#1D4ED8] px-2 py-1 text-[11px] font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          Kirim
+                        </button>
+                      </div>
+                    )
                   )}
                 </div>
               </div>

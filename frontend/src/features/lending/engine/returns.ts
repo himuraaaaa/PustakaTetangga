@@ -3,10 +3,10 @@ import {
   AppState,
   CopyStatus,
   LoanStatus,
-  ReputationEvent,
 } from '../../../types/p2p';
 import { LENDING_CONFIG } from './constants';
-import { getDaysDiff, getBookTitleForCopy, pushEvent, pushNotification, uid } from './utils';
+import { getDaysDiff, getBookTitleForCopy, pushEvent, pushNotification } from './utils';
+import { applyReputationChange } from './reputation';
 
 export function returnLoan(state: AppState, actorId: string, loanId: string): ActionResult {
   const loan = state.loans.find((l) => l.id === loanId);
@@ -27,29 +27,39 @@ export function returnLoan(state: AppState, actorId: string, loanId: string): Ac
 
   // Calculate late days
   const lateDays = loan.due_date ? Math.max(0, getDaysDiff(now, loan.due_date)) : 0;
-  const delta =
-    lateDays === 0
-      ? LENDING_CONFIG.REP_ON_TIME
-      : LENDING_CONFIG.REP_LATE_BASE + LENDING_CONFIG.REP_LATE_PER_DAY * lateDays;
-
-  const repReason =
-    lateDays === 0
-      ? `Dikembalikan tepat waktu (${title})`
-      : `Dikembalikan terlambat ${lateDays} hari (${title})`;
-
-  const repEvent: ReputationEvent = {
-    id: uid('rep'),
-    user_id: loan.borrower_id,
-    loan_id: loanId,
-    delta,
-    reason: repReason,
-    created_at: now,
-  };
-
-  const updatedUsers = state.users.map((u) =>
-    u.id === loan.borrower_id
-      ? { ...u, reputation_score: u.reputation_score + delta }
-      : u
+  const borrower = state.users.find((user) => user.id === loan.borrower_id);
+  if (!borrower) return { ok: false, state, message: 'Data peminjam tidak ditemukan.' };
+  const highScoreCleanCount = state.reputation_events.filter(
+    (event) => event.user_id === borrower.id && event.event_type === 'clean_return' &&
+      event.pair_counted && (event.score_before ?? 0) >= 100
+  ).length;
+  const proposedDelta =
+    lateDays > 0
+      ? Math.max(LENDING_CONFIG.REP_LATE_TOTAL_MAX, LENDING_CONFIG.REP_LATE_BASE + LENDING_CONFIG.REP_LATE_PER_DAY * lateDays)
+      : borrower.reputation_score < 100
+        ? LENDING_CONFIG.REP_ON_TIME
+        : (highScoreCleanCount + 1) % 3 === 0
+          ? 1
+          : 0;
+  const repReason = lateDays > 0
+    ? `Dikembalikan terlambat ${lateDays} hari (${title}).`
+    : borrower.reputation_score < 100
+      ? `Loan selesai tepat waktu (${title}).`
+      : `Loan bersih ${(highScoreCleanCount % 3) + 1}/3 pada tier skor 100+ (${title}).`;
+  const reputationChange = applyReputationChange(
+    state,
+    borrower,
+    copy.owner_id,
+    loanId,
+    lateDays > 0 ? 'late_return' : 'clean_return',
+    repReason,
+    proposedDelta,
+    lateDays === 0,
+    now,
+  );
+  const delta = reputationChange.event.delta;
+  const updatedUsers = state.users.map((user) =>
+    user.id === borrower.id ? { ...user, reputation_score: reputationChange.score } : user
   );
 
   const updatedLoans = state.loans.map((l) =>
@@ -117,7 +127,7 @@ export function returnLoan(state: AppState, actorId: string, loanId: string): Ac
       loans: updatedLoans,
       book_copies: updatedCopies,
       loan_events: updatedEvents,
-      reputation_events: [repEvent, ...state.reputation_events],
+      reputation_events: [reputationChange.event, ...state.reputation_events],
       waitlists: updatedWaitlists,
       notifications: updatedNotifications,
     },

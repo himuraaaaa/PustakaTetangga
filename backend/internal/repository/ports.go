@@ -39,6 +39,10 @@ type Tx interface {
 	LockLoan(string) (domain.Loan, domain.BookCopy, string, error)
 	CountActiveBorrowerLoans(string) (int, error)
 	CountActiveCopyLoans(string) (int, error)
+	DailyPositiveReputation(string, time.Time) (int, error)
+	CountHighScoreCleanReturns(string) (int, error)
+	CountPairReputation(string, string, string, time.Time) (bool, error)
+	HasReputationEvent(string, string, string) (bool, error)
 	HasLoanHistory(string) (bool, error)
 	CreateBook(domain.Book) (domain.Book, error)
 	CreateCopy(domain.BookCopy) (domain.BookCopy, error)
@@ -49,12 +53,14 @@ type Tx interface {
 	DeleteCopy(string) error
 	AddLoanEvent(string, string, *string, string, string, time.Time) error
 	AddNotification(string, string, *string, string, time.Time) error
-	AdjustReputation(string, int) error
-	AddReputationEvent(string, string, int, string, time.Time) error
+	SetReputationScore(string, int) error
+	AddReputationEvent(domain.ReputationEvent) error
+	SaveLoanRating(string, string, string, int, time.Time) error
 	AddWaitlist(string, string, time.Time) (domain.WaitlistEntry, error)
 	FirstUnnotifiedWaiter(string) (domain.WaitlistEntry, error)
 	MarkWaiterNotified(string, time.Time) error
 	OverdueLoans(time.Time) ([]domain.Loan, error)
 	DueSoonLoans(time.Time, time.Time) ([]domain.Loan, error)
+	UnconfirmedHandoverLoans(time.Time) ([]string, error)
 	HasDueSoonNotification(string, time.Time) (bool, error)
 }

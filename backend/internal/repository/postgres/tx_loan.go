@@ -46,14 +46,24 @@ func (t *postgresTx) AddNotification(userID, notificationType string, loanID *st
 	return normalizeDBError(err)
 }
 
-func (t *postgresTx) AdjustReputation(userID string, delta int) error {
-	_, err := t.tx.ExecContext(t.ctx, `UPDATE users SET reputation_score=reputation_score+$2 WHERE id=$1`, userID, delta)
+func (t *postgresTx) SetReputationScore(userID string, score int) error {
+	_, err := t.tx.ExecContext(t.ctx, `UPDATE users SET reputation_score=$2 WHERE id=$1`, userID, score)
 	return normalizeDBError(err)
 }
 
-func (t *postgresTx) AddReputationEvent(userID, loanID string, delta int, reason string, at time.Time) error {
+func (t *postgresTx) AddReputationEvent(event domain.ReputationEvent) error {
 	_, err := t.tx.ExecContext(t.ctx, `
-		INSERT INTO reputation_events(user_id,loan_id,delta,reason,created_at) VALUES($1,$2,$3,$4,$5)`,
-		userID, loanID, delta, reason, at)
+		INSERT INTO reputation_events(
+			user_id,loan_id,counterparty_id,event_type,delta,score_before,score_after,pair_counted,reason,created_at
+		) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+		event.UserID, event.LoanID, event.CounterpartyID, event.EventType, event.Delta,
+		event.ScoreBefore, event.ScoreAfter, event.PairCounted, event.Reason, event.CreatedAt)
+	return normalizeDBError(err)
+}
+
+func (t *postgresTx) SaveLoanRating(loanID, raterID, rateeID string, score int, at time.Time) error {
+	_, err := t.tx.ExecContext(t.ctx, `
+		INSERT INTO loan_ratings(loan_id,rater_id,ratee_id,score,created_at)
+		VALUES($1,$2,$3,$4,$5)`, loanID, raterID, rateeID, score, at)
 	return normalizeDBError(err)
 }

@@ -1,5 +1,6 @@
 import { ActionResult, AppState, Loan } from '../../../types/p2p';
 import { LENDING_CONFIG } from './constants';
+import { getReputationTier } from './reputation';
 import {
   getActiveLoanCountForUser,
   getActiveLoanForCopy,
@@ -29,6 +30,15 @@ export function requestLoan(
     return { ok: false, state, message: 'Kamu tidak bisa meminjam buku milikmu sendiri.' };
   }
 
+  const tier = getReputationTier(borrower.reputation_score);
+  if (tier.maxActiveLoans === 0) {
+    return {
+      ok: false,
+      state,
+      message: 'Skor kepercayaanmu belum cukup untuk mengajukan pinjaman. Selesaikan transaksi dengan baik untuk memulihkan skor.',
+    };
+  }
+
   // Enforces uq_active_loan_per_copy + copy availability
   const existingActive = getActiveLoanForCopy(state, copyId);
   if (existingActive || copy.status !== 'available') {
@@ -40,11 +50,11 @@ export function requestLoan(
   }
 
   const activeCount = getActiveLoanCountForUser(state, borrowerId);
-  if (activeCount >= LENDING_CONFIG.MAX_ACTIVE_LOANS_PER_USER) {
+  if (activeCount >= tier.maxActiveLoans) {
     return {
       ok: false,
       state,
-      message: `Batas maksimal ${LENDING_CONFIG.MAX_ACTIVE_LOANS_PER_USER} pinjaman aktif per pengguna telah tercapai.`,
+      message: `Batas pinjaman aktif tier ${tier.name} (${tier.maxActiveLoans}) sudah tercapai.`,
     };
   }
 

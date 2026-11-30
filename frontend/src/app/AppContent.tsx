@@ -12,7 +12,8 @@ import { calculateProfileMetrics } from '../pages/user-profile/profileMetrics';
 import {
   adminAddBook, adminAddCategory, approveLoan, cancelLoan, confirmHandover,
   joinWaitlist, leaveWaitlist, rejectLoan, removeBookCopy, requestExtension,
-  requestLoan, registerBookCopyEntry, resolveExtension, returnLoan, updateCopyDetails,
+  rateLoan, requestLoan, registerBookCopyEntry, resolveExtension, returnLoan, updateCopyDetails,
+  getActiveLoanCountForUser,
 } from '../engine/lendingEngine';
 import { apiRequest } from '../features/api/client';
 import { AppController } from './useAppController';
@@ -217,6 +218,7 @@ export function AppContent({ app }: { app: AppController }) {
           profileUser={profileUser}
           metrics={metrics}
           events={state.reputation_events.filter((event) => event.user_id === profileUser.id)}
+          activeLoanCount={getActiveLoanCountForUser(state, profileUser.id)}
           onBack={() => setActiveTab('profile')}
         />
       );
@@ -228,6 +230,14 @@ export function AppContent({ app }: { app: AppController }) {
           metrics={metrics}
           onBack={() => setActiveTab('profile')}
           onNavigateCatalog={() => setActiveTab('catalog')}
+          onRateLoan={(loanId, score) => runAction(
+            rateLoan(state, activeUserId, loanId, score),
+            () => apiRequest(`/loans/${loanId}/rating`, {
+              method: 'POST',
+              body: { score },
+            }),
+            'Penilaian berhasil disimpan.',
+          )}
         />
       );
     }

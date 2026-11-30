@@ -30,13 +30,14 @@ func (t *postgresTx) LockLoan(id string) (domain.Loan, domain.BookCopy, string, 
 	err := t.tx.QueryRowContext(t.ctx, `
 		SELECT l.id::text,l.copy_id::text,l.borrower_id::text,l.status,l.duration_days,l.requested_at,
 			l.approved_at,l.owner_confirmed_at,l.borrower_confirmed_at,l.handed_over_at,l.due_date,
-			l.returned_at,l.extended_count,l.extension_requested,l.reject_reason,
+			l.returned_at,l.extended_count,l.extension_requested,l.reject_reason,r.score,
 			c.id::text,c.book_id::text,c.owner_id::text,c.holder_id::text,c.condition,c.status,c.notes,c.created_at,b.title
 		FROM loans l JOIN book_copies c ON c.id=l.copy_id JOIN books b ON b.id=c.book_id
+		LEFT JOIN loan_ratings r ON r.loan_id=l.id
 		WHERE l.id=$1 FOR UPDATE OF l,c`, id).
 		Scan(&loan.ID, &loan.CopyID, &loan.BorrowerID, &loan.Status, &loan.DurationDays, &loan.RequestedAt,
 			&loan.ApprovedAt, &loan.OwnerConfirmedAt, &loan.BorrowerConfirmedAt, &loan.HandedOverAt,
-			&loan.DueDate, &loan.ReturnedAt, &loan.ExtendedCount, &loan.ExtensionRequested, &loan.RejectReason,
+			&loan.DueDate, &loan.ReturnedAt, &loan.ExtendedCount, &loan.ExtensionRequested, &loan.RejectReason, &loan.OwnerRating,
 			&copy.ID, &copy.BookID, &copy.OwnerID, &copy.HolderID, &copy.Condition, &copy.Status, &copy.Notes, &copy.CreatedAt, &title)
 	return loan, copy, title, normalizeDBError(err)
 }

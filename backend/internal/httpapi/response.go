@@ -13,6 +13,10 @@ func respondError(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, domain.ErrProfileIncomplete):
 		status, code, message = http.StatusUnprocessableEntity, "profile_incomplete", "Lengkapi lokasi di pengaturan akun sebelum mengajukan peminjaman."
+	case errors.Is(err, domain.ErrReputationTooLow):
+		status, code, message = http.StatusForbidden, "reputation_too_low", "Skor kepercayaanmu belum cukup untuk mengajukan pinjaman. Selesaikan transaksi dengan baik untuk memulihkan skor."
+	case errors.Is(err, domain.ErrLoanLimit):
+		status, code, message = http.StatusConflict, "loan_limit_reached", "Batas pinjaman aktif berdasarkan tier reputasimu sudah tercapai."
 	case errors.Is(err, domain.ErrInvalid):
 		status, code, message = http.StatusBadRequest, "invalid_request", "Data permintaan tidak valid."
 	case errors.Is(err, domain.ErrUnauthorized):

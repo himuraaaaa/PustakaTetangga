@@ -9,11 +9,13 @@ export function MyLoanHistoryView({
   metrics,
   onBack,
   onNavigateCatalog,
+  onRateLoan,
 }: {
   state: AppState;
   metrics: ProfileMetrics;
   onBack: () => void;
   onNavigateCatalog: () => void;
+  onRateLoan: (loanId: string, score: number) => void;
 }) {
   const [historyTab, setHistoryTab] = useState<'borrowed' | 'lent'>('borrowed');
 
@@ -34,6 +36,7 @@ export function MyLoanHistoryView({
           historyTab={historyTab}
           onHistoryTabChange={setHistoryTab}
           onNavigateCatalog={onNavigateCatalog}
+          onRateLoan={onRateLoan}
           fullWidth
         />
       </div>

@@ -5,6 +5,8 @@ export { approveLoan, rejectLoan, cancelLoan } from './loanProcessing';
 export { confirmHandover } from './handover';
 export { requestExtension, resolveExtension } from './extensions';
 export { returnLoan } from './returns';
+export { rateLoan } from './ratings';
+export { getReputationTier } from './reputation';
 export { joinWaitlist, leaveWaitlist } from './waitlist';
 export { runOverdueCron, advanceSimulatedClock } from './overdue';
 export { runConcurrencySimulation } from './concurrency';

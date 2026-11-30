@@ -30,10 +30,14 @@ export function ProfileReputationHistory({
               </div>
               <span
                 className={`font-mono font-bold tabular-nums shrink-0 ${
-                  event.delta >= 0 ? 'text-emerald-700' : 'text-red-700'
+                  event.delta > 0
+                    ? 'text-emerald-700'
+                    : event.delta < 0
+                      ? 'text-red-700'
+                      : 'text-zinc-500'
                 }`}
               >
-                {event.delta >= 0 ? `+${event.delta}` : event.delta}
+                {event.delta > 0 ? `+${event.delta}` : event.delta}
               </span>
             </div>
           ))}

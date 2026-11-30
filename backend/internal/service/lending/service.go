@@ -25,7 +25,6 @@ type lendingStore interface {
 
 const (
 	defaultDurationDays = 14
-	maxActiveLoans      = 3
 	extensionDays       = 7
 )
 

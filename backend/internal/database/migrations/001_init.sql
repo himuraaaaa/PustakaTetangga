@@ -5,7 +5,7 @@ CREATE TABLE IF NOT EXISTS users (
     password_hash TEXT NOT NULL,
     role VARCHAR(16) NOT NULL DEFAULT 'member' CHECK (role IN ('member', 'admin')),
     city VARCHAR(120) NOT NULL DEFAULT '',
-    reputation_score INTEGER NOT NULL DEFAULT 100,
+    reputation_score INTEGER NOT NULL DEFAULT 100 CHECK (reputation_score BETWEEN 0 AND 110),
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE TABLE IF NOT EXISTS categories (
@@ -93,12 +93,38 @@ CREATE TABLE IF NOT EXISTS reputation_events (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID NOT NULL REFERENCES users(id),
     loan_id UUID REFERENCES loans(id),
+    counterparty_id UUID REFERENCES users(id),
+    event_type VARCHAR(32) NOT NULL DEFAULT 'legacy',
     delta INTEGER NOT NULL,
+    score_before INTEGER,
+    score_after INTEGER,
+    pair_counted BOOLEAN NOT NULL DEFAULT false,
     reason TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    UNIQUE(loan_id)
+    CONSTRAINT reputation_event_score_bounds CHECK (
+        (score_before IS NULL OR score_before BETWEEN 0 AND 110) AND
+        (score_after IS NULL OR score_after BETWEEN 0 AND 110)
+    )
 );
+CREATE UNIQUE INDEX IF NOT EXISTS uq_reputation_user_loan_type
+    ON reputation_events(user_id, loan_id, event_type) WHERE loan_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_reputation_user_created ON reputation_events(user_id, created_at DESC);
+CREATE TABLE IF NOT EXISTS loan_ratings (
+    loan_id UUID PRIMARY KEY REFERENCES loans(id),
+    rater_id UUID NOT NULL REFERENCES users(id),
+    ratee_id UUID NOT NULL REFERENCES users(id),
+    score SMALLINT NOT NULL CHECK (score BETWEEN 1 AND 5),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CHECK (rater_id <> ratee_id)
+);
+CREATE TABLE IF NOT EXISTS reputation_pair_cooldowns (
+    user_low_id UUID NOT NULL REFERENCES users(id),
+    user_high_id UUID NOT NULL REFERENCES users(id),
+    loan_id UUID NOT NULL REFERENCES loans(id),
+    counted_at TIMESTAMPTZ NOT NULL,
+    PRIMARY KEY (user_low_id, user_high_id),
+    CHECK (user_low_id < user_high_id)
+);
 CREATE TABLE IF NOT EXISTS notifications (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID NOT NULL REFERENCES users(id),

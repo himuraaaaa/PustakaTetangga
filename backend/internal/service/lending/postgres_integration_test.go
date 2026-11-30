@@ -120,6 +120,27 @@ func TestPostgresLoanLifecycleAndLimits(t *testing.T) {
 		now = now.Add(time.Millisecond)
 		return now
 	}
+	lowScoreBorrower := createUser(domain.RoleMember, "low-score")
+	if _, err = db.ExecContext(ctx, `UPDATE users SET reputation_score=59 WHERE id=$1`, lowScoreBorrower.ID); err != nil {
+		t.Fatalf("set low reputation fixture: %v", err)
+	}
+	if _, err = lending.RequestLoan(ctx, lowScoreBorrower.ID, copies[4].ID, 14); !errors.Is(err, domain.ErrReputationTooLow) {
+		t.Fatalf("request at score 59 error = %v, want reputation too low", err)
+	}
+	tierBorrower := createUser(domain.RoleMember, "tier-borrower")
+	if _, err = db.ExecContext(ctx, `UPDATE users SET reputation_score=89 WHERE id=$1`, tierBorrower.ID); err != nil {
+		t.Fatalf("set lower tier fixture: %v", err)
+	}
+	tierLoan, err := lending.RequestLoan(ctx, tierBorrower.ID, copies[2].ID, 14)
+	if err != nil {
+		t.Fatalf("request first loan at score 89: %v", err)
+	}
+	if _, err = lending.RequestLoan(ctx, tierBorrower.ID, copies[3].ID, 14); !errors.Is(err, domain.ErrLoanLimit) {
+		t.Fatalf("request second loan at score 89 error = %v, want tier loan limit", err)
+	}
+	if _, err = lending.CancelLoan(ctx, tierBorrower.ID, tierLoan.ID); err != nil {
+		t.Fatalf("cancel tier-limit fixture: %v", err)
+	}
 
 	loan, err := lending.RequestLoan(ctx, borrower.ID, copies[0].ID, 14)
 	if err != nil {
@@ -173,6 +194,17 @@ func TestPostgresLoanLifecycleAndLimits(t *testing.T) {
 	if loan.Status != "returned" {
 		t.Fatalf("returned loan status = %q, want returned", loan.Status)
 	}
+	loan, err = lending.RateLoan(ctx, owner.ID, loan.ID, 5)
+	if err != nil || loan.OwnerRating == nil || *loan.OwnerRating != 5 {
+		t.Fatalf("owner rating result = %+v, error = %v", loan.OwnerRating, err)
+	}
+	if _, err = lending.RateLoan(ctx, owner.ID, loan.ID, 4); !errors.Is(err, domain.ErrConflict) {
+		t.Fatalf("duplicate owner rating error = %v, want conflict", err)
+	}
+	ratedBorrower, err := store.GetUser(ctx, borrower.ID)
+	if err != nil || ratedBorrower.ReputationScore != 103 {
+		t.Fatalf("score after clean return and 5-star rating = %d, error = %v; want 103", ratedBorrower.ReputationScore, err)
+	}
 	assertNotification := func(userID, notificationType string, want bool) {
 		t.Helper()
 		notifications, notificationErr := lending.Notifications(ctx, userID, false)
@@ -206,6 +238,40 @@ func TestPostgresLoanLifecycleAndLimits(t *testing.T) {
 	}
 	if !foundOnTimeReputation {
 		t.Fatal("on-time return did not record a +2 reputation event")
+	}
+	repeatPairLoan, err := lending.RequestLoan(ctx, borrower.ID, copies[0].ID, 14)
+	if err != nil {
+		t.Fatalf("request repeat-pair loan: %v", err)
+	}
+	if _, err = lending.ApproveLoan(ctx, owner.ID, repeatPairLoan.ID); err != nil {
+		t.Fatalf("approve repeat-pair loan: %v", err)
+	}
+	if _, err = lending.ConfirmHandover(ctx, owner.ID, repeatPairLoan.ID); err != nil {
+		t.Fatalf("owner confirms repeat-pair handover: %v", err)
+	}
+	if _, err = lending.ConfirmHandover(ctx, borrower.ID, repeatPairLoan.ID); err != nil {
+		t.Fatalf("borrower confirms repeat-pair handover: %v", err)
+	}
+	if _, err = lending.ReturnLoan(ctx, owner.ID, repeatPairLoan.ID); err != nil {
+		t.Fatalf("return repeat-pair loan: %v", err)
+	}
+	ratedBorrower, err = store.GetUser(ctx, borrower.ID)
+	if err != nil || ratedBorrower.ReputationScore != 103 {
+		t.Fatalf("score after repeat-pair clean loan = %d, error = %v; want unchanged at 103", ratedBorrower.ReputationScore, err)
+	}
+	cancelApproved, err := lending.RequestLoan(ctx, borrower.ID, copies[0].ID, 14)
+	if err != nil {
+		t.Fatalf("request approved-cancel fixture: %v", err)
+	}
+	if _, err = lending.ApproveLoan(ctx, owner.ID, cancelApproved.ID); err != nil {
+		t.Fatalf("approve cancellation fixture: %v", err)
+	}
+	if _, err = lending.CancelLoan(ctx, borrower.ID, cancelApproved.ID); err != nil {
+		t.Fatalf("cancel approved loan: %v", err)
+	}
+	ratedBorrower, err = store.GetUser(ctx, borrower.ID)
+	if err != nil || ratedBorrower.ReputationScore != 100 {
+		t.Fatalf("score after approved cancellation = %d, error = %v; want 100", ratedBorrower.ReputationScore, err)
 	}
 
 	rejected, err := lending.RequestLoan(ctx, borrower.ID, copies[0].ID, 14)
@@ -419,5 +485,36 @@ func TestPostgresLoanLifecycleAndLimits(t *testing.T) {
 	}
 	if !foundLatePenalty {
 		t.Fatal("late return did not record the expected -7 reputation event")
+	}
+
+	ghostBorrower := createUser(domain.RoleMember, "ghost-borrower")
+	ghostLoan, err := lending.RequestLoan(ctx, ghostBorrower.ID, copies[5].ID, 14)
+	if err != nil {
+		t.Fatalf("request ghosting fixture: %v", err)
+	}
+	if _, err = lending.ApproveLoan(ctx, owner.ID, ghostLoan.ID); err != nil {
+		t.Fatalf("approve ghosting fixture: %v", err)
+	}
+	if _, err = lending.ConfirmHandover(ctx, owner.ID, ghostLoan.ID); err != nil {
+		t.Fatalf("owner confirms ghosting fixture: %v", err)
+	}
+	lending.now = func() time.Time { return schedulerNow.Add(49 * time.Hour) }
+	ghostResult, err := lending.RunOverdue(ctx)
+	if err != nil {
+		t.Fatalf("run scheduler for ghost penalty: %v", err)
+	}
+	if ghostResult["ghost_penalties"] != 1 {
+		t.Fatalf("ghost penalty result = %v, want one missing-party penalty", ghostResult)
+	}
+	ghostedUser, err := store.GetUser(ctx, ghostBorrower.ID)
+	if err != nil || ghostedUser.ReputationScore != 99 {
+		t.Fatalf("ghosted borrower score = %d, error = %v; want 99", ghostedUser.ReputationScore, err)
+	}
+	repeatedGhostResult, err := lending.RunOverdue(ctx)
+	if err != nil {
+		t.Fatalf("rerun scheduler for ghost penalty: %v", err)
+	}
+	if repeatedGhostResult["ghost_penalties"] != 0 {
+		t.Fatalf("repeated ghost penalty result = %v, want no duplicate penalty", repeatedGhostResult)
 	}
 }

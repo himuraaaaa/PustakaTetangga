@@ -2,6 +2,8 @@
 
 REST API untuk aplikasi pinjam buku P2P. Dibangun dengan Go, Gin, PostgreSQL, Firebase Authentication, dan JWT sesi API. Alur mengikuti domain frontend: permintaan pinjam, persetujuan/penolakan, serah-terima dua pihak, perpanjangan satu kali, pengembalian, waitlist FIFO, audit event dan reputasi otomatis.
 
+Reputasi user berbasis credit score (100-110) yang otomatis naik-turun dari perilaku peminjaman, dan menentukan batas pinjaman aktif lewat sistem tier.
+
 ## Menjalankan
 
 Persyaratan: Go 1.25+ dan PostgreSQL 14+.
@@ -74,6 +76,7 @@ Frontend menggunakan Firebase Authentication untuk Google Sign-In, email/kata sa
 | `POST` | `/api/v1/loans/:id/extension` | Peminjam |
 | `POST` | `/api/v1/loans/:id/extension/resolve` | Pemilik; `approve` boolean |
 | `POST` | `/api/v1/loans/:id/return` | Pemilik |
+| `POST` | `/api/v1/loans/:id/rating` | Pemilik; `score` 1–5 setelah pinjaman dikembalikan |
 | `POST/DELETE` | `/api/v1/copies/:id/waitlist` | Login |
 | `GET` | `/api/v1/copies/:id/waitlist` | Login; posisi pengguna dan jumlah antrean |
 | `GET` | `/api/v1/notifications?unread=true` | Login |

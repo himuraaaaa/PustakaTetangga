@@ -22,7 +22,8 @@ func scanLoan(row scanner) (domain.Loan, error) {
 	var item domain.Loan
 	err := row.Scan(&item.ID, &item.CopyID, &item.BorrowerID, &item.Status, &item.DurationDays, &item.RequestedAt,
 		&item.ApprovedAt, &item.OwnerConfirmedAt, &item.BorrowerConfirmedAt, &item.HandedOverAt,
-		&item.DueDate, &item.ReturnedAt, &item.ExtendedCount, &item.ExtensionRequested, &item.RejectReason)
+		&item.DueDate, &item.ReturnedAt, &item.ExtendedCount, &item.ExtensionRequested, &item.RejectReason,
+		&item.OwnerRating)
 	return item, normalizeDBError(err)
 }
 

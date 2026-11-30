@@ -34,6 +34,10 @@ func (s *LendingService) RequestLoan(ctx context.Context, borrowerID, copyID str
 		if strings.TrimSpace(user.City) == "" {
 			return domain.ErrProfileIncomplete
 		}
+		tier := domain.TierForReputation(user.ReputationScore)
+		if tier.MaxActiveLoans == 0 {
+			return domain.ErrReputationTooLow
+		}
 		copy, title, err := tx.LockCopy(copyID)
 		if err != nil {
 			return err
@@ -48,8 +52,8 @@ func (s *LendingService) RequestLoan(ctx context.Context, borrowerID, copyID str
 		if err != nil {
 			return err
 		}
-		if count >= maxActiveLoans {
-			return domain.ErrConflict
+		if count >= tier.MaxActiveLoans {
+			return domain.ErrLoanLimit
 		}
 		now := s.now().UTC()
 		result, err = tx.InsertLoan(domain.Loan{
@@ -153,6 +157,23 @@ func (s *LendingService) CancelLoan(ctx context.Context, actorID, loanID string)
 		now := s.now().UTC()
 		from := loan.Status
 		loan.Status = "cancelled"
+		if from == "approved" {
+			user, err := tx.LockUser(loan.BorrowerID)
+			if err != nil {
+				return err
+			}
+			event, err := applyReputationChange(
+				tx, user, copy.OwnerID, loan.ID, "cancel_after_approval",
+				fmt.Sprintf("Membatalkan pinjaman %q setelah disetujui.", title), -3, false, now,
+			)
+			if err != nil {
+				return err
+			}
+			if err := tx.AddNotification(loan.BorrowerID, "reputation_changed", &loan.ID,
+				fmt.Sprintf("Pembatalan setelah disetujui mengurangi reputasi %s.", signedPoints(event.Delta)), now); err != nil {
+				return err
+			}
+		}
 		if err := tx.SaveLoan(loan); err != nil {
 			return err
 		}

@@ -18,4 +18,5 @@ type Loan struct {
 	ExtendedCount       int        `json:"extended_count"`
 	ExtensionRequested  bool       `json:"extension_requested"`
 	RejectReason        *string    `json:"reject_reason"`
+	OwnerRating         *int       `json:"owner_rating"`
 }

@@ -111,6 +111,8 @@ export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
   extension_approved: 'Tambahan Waktu Disetujui',
   extension_rejected: 'Tambahan Waktu Ditolak',
   loan_returned: 'Buku Dikembalikan',
+  loan_rated: 'Penilaian Peminjaman',
+  reputation_changed: 'Perubahan Reputasi',
   waitlist_available: 'Buku Daftar Tunggu Tersedia',
   due_soon: 'Pengingat Jatuh Tempo',
   overdue_alert: 'Peringatan Keterlambatan',

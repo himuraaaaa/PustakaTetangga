@@ -62,6 +62,10 @@ func (routerTestTx) DueSoonLoans(time.Time, time.Time) ([]domain.Loan, error) {
 	return nil, nil
 }
 
+func (routerTestTx) UnconfirmedHandoverLoans(time.Time) ([]string, error) {
+	return nil, nil
+}
+
 func signedTestToken(t *testing.T, secret, userID, role string) string {
 	t.Helper()
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
