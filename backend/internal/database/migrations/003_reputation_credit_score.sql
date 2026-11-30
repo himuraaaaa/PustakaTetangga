@@ -1,10 +1,3 @@
-UPDATE users
-SET reputation_score = GREATEST(0, LEAST(110, reputation_score));
-
-ALTER TABLE users DROP CONSTRAINT IF EXISTS users_reputation_score_check;
-ALTER TABLE users ADD CONSTRAINT users_reputation_score_check
-    CHECK (reputation_score BETWEEN 0 AND 110);
-
 ALTER TABLE reputation_events DROP CONSTRAINT IF EXISTS reputation_events_loan_id_key;
 ALTER TABLE reputation_events ADD COLUMN IF NOT EXISTS counterparty_id UUID REFERENCES users(id);
 ALTER TABLE reputation_events ADD COLUMN IF NOT EXISTS event_type VARCHAR(32) NOT NULL DEFAULT 'legacy';
@@ -18,6 +11,22 @@ ALTER TABLE reputation_events ADD CONSTRAINT reputation_event_score_bounds CHECK
 );
 CREATE UNIQUE INDEX IF NOT EXISTS uq_reputation_user_loan_type
     ON reputation_events(user_id, loan_id, event_type) WHERE loan_id IS NOT NULL;
+
+INSERT INTO reputation_events(
+    user_id,event_type,delta,score_before,score_after,pair_counted,reason,created_at
+)
+SELECT id,'migration_clamp',GREATEST(0,LEAST(110,reputation_score))-reputation_score,
+    NULL,GREATEST(0,LEAST(110,reputation_score)),false,
+    format('Skor lama %s disesuaikan menjadi %s sesuai rentang reputasi baru.', reputation_score,
+        GREATEST(0,LEAST(110,reputation_score))),now()
+FROM users
+WHERE reputation_score < 0 OR reputation_score > 110;
+
+UPDATE users
+SET reputation_score = GREATEST(0, LEAST(110, reputation_score));
+ALTER TABLE users DROP CONSTRAINT IF EXISTS users_reputation_score_check;
+ALTER TABLE users ADD CONSTRAINT users_reputation_score_check
+    CHECK (reputation_score BETWEEN 0 AND 110);
 
 CREATE TABLE IF NOT EXISTS loan_ratings (
     loan_id UUID PRIMARY KEY REFERENCES loans(id),

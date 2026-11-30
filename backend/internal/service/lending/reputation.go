@@ -102,6 +102,9 @@ func applyReputationChange(
 	if appliedDelta == 0 && before == domain.MaxReputationScore && reason != "" {
 		reason += " Skor sudah mencapai batas maksimal."
 	}
+	if appliedDelta == 0 && before == domain.MinReputationScore && proposedDelta < 0 {
+		reason += " Skor sudah mencapai batas minimal."
+	}
 	if appliedDelta != 0 {
 		if err := tx.SetReputationScore(user.ID, after); err != nil {
 			return domain.ReputationEvent{}, err

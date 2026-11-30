@@ -47,7 +47,12 @@ export function applyReputationChange(
   if (proposedDelta > 0) {
     const day = at.slice(0, 10);
     const earnedToday = state.reputation_events
-      .filter((event) => event.user_id === user.id && event.delta > 0 && event.created_at.slice(0, 10) === day)
+      .filter((event) =>
+        event.user_id === user.id &&
+        event.event_type !== 'migration_clamp' &&
+        event.delta > 0 &&
+        event.created_at.slice(0, 10) === day
+      )
       .reduce((sum, event) => sum + event.delta, 0);
     const remaining = Math.max(0, LENDING_CONFIG.MAX_DAILY_REPUTATION_RECOVERY - earnedToday);
     if (proposedDelta > remaining) {

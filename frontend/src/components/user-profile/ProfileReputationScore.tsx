@@ -54,7 +54,7 @@ export function ProfileReputationScore({
           Tepat waktu: +2 jika skor di bawah 100; mulai 100, +1 setiap 3 pengembalian bersih.
         </p>
         <p>Terlambat: -5 ditambah -1 per hari, maksimal -15. Pembatalan setelah disetujui: -3; tidak konfirmasi serah-terima dalam 48 jam: -1.</p>
-        <p>Rating pemilik: 1–2 memberi -3, 4–5 memberi +1. Pemulihan dibatasi +4 per hari; skor dari pasangan akun yang sama dibatasi sekali per 30 hari.</p>
+        <p>Rating pemilik: 1–2 memberi -3, 4–5 memberi +1. Pemulihan dibatasi +4 per hari; bonus dan rating dari pasangan akun yang sama dihitung maksimal sekali per 30 hari.</p>
       </div>
     </section>
   );

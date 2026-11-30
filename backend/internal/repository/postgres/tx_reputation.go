@@ -12,7 +12,8 @@ func (t *postgresTx) DailyPositiveReputation(userID string, since time.Time) (in
 	err := t.tx.QueryRowContext(t.ctx, `
 		SELECT COALESCE(SUM(delta), 0)
 		FROM reputation_events
-		WHERE user_id=$1 AND created_at >= $2 AND delta > 0`, userID, since).Scan(&points)
+		WHERE user_id=$1 AND created_at >= $2 AND delta > 0 AND event_type <> 'migration_clamp'`,
+		userID, since).Scan(&points)
 	return points, normalizeDBError(err)
 }
 

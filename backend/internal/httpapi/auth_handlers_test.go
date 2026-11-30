@@ -47,4 +47,44 @@ func TestProfileIncompleteErrorExplainsHowToContinue(t *testing.T) {
 		!strings.Contains(response.Body.String(), "Lengkapi lokasi") {
 		t.Fatalf("profile incomplete response = %d/%s, want actionable HTTP 422", response.Code, response.Body)
 	}
+
+	func TestReputationLoanErrorsExplainNextStep(t *testing.T) {
+		tests := []struct {
+			name       string
+			err        error
+			status     int
+			errorCode  string
+			messagePart string
+		}{
+			{
+				name: "score below minimum",
+				err: domain.ErrReputationTooLow,
+				status: http.StatusForbidden,
+				errorCode: `"reputation_too_low"`,
+				messagePart: "memulihkan skor",
+			},
+			{
+				name: "active tier limit reached",
+				err: domain.ErrLoanLimit,
+				status: http.StatusConflict,
+				errorCode: `"loan_limit_reached"`,
+				messagePart: "tier reputasimu",
+			},
+		}
+		for _, test := range tests {
+			t.Run(test.name, func(t *testing.T) {
+				gin.SetMode(gin.TestMode)
+				router := gin.New()
+				router.GET("/", func(c *gin.Context) { respondError(c, test.err) })
+				response := httptest.NewRecorder()
+				router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/", nil))
+				body := response.Body.String()
+				if response.Code != test.status ||
+					!strings.Contains(body, test.errorCode) ||
+					!strings.Contains(body, test.messagePart) {
+					t.Fatalf("reputation error response = %d/%s", response.Code, body)
+				}
+			})
+		}
+	}
 }
