@@ -7,7 +7,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gin-gonic/gin"
 	"github.com/pustakatetangga/backend/internal/config"
+	"github.com/pustakatetangga/backend/internal/domain"
 	"github.com/pustakatetangga/backend/internal/service/auth"
 )
 
@@ -27,5 +29,22 @@ func TestFirebaseAuthEndpointReportsMissingVerifier(t *testing.T) {
 
 	if response.Code != http.StatusServiceUnavailable || !strings.Contains(response.Body.String(), `"auth_unavailable"`) {
 		t.Fatalf("Firebase exchange status/body = %d/%s, want HTTP 503 auth_unavailable", response.Code, response.Body)
+	}
+}
+
+func TestProfileIncompleteErrorExplainsHowToContinue(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	router.POST("/loans", func(c *gin.Context) {
+		respondError(c, domain.ErrProfileIncomplete)
+	})
+	response := httptest.NewRecorder()
+
+	router.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/loans", nil))
+
+	if response.Code != http.StatusUnprocessableEntity ||
+		!strings.Contains(response.Body.String(), `"profile_incomplete"`) ||
+		!strings.Contains(response.Body.String(), "Lengkapi lokasi") {
+		t.Fatalf("profile incomplete response = %d/%s, want actionable HTTP 422", response.Code, response.Body)
 	}
 }

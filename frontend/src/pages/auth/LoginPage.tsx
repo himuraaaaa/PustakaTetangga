@@ -23,7 +23,6 @@ export function LoginPage({
 }: LoginPageProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [city, setCity] = useState('');
   const [errorMessage, setErrorMessage] = useState(initialError);
   const [submitting, setSubmitting] = useState(false);
 
@@ -46,7 +45,7 @@ export function LoginPage({
   const handleGoogleLogin = async () => {
     setSubmitting(true);
     try {
-      setErrorMessage((await onGoogleLogin(city)) ?? '');
+      setErrorMessage((await onGoogleLogin('')) ?? '');
     } finally {
       setSubmitting(false);
     }
@@ -96,15 +95,6 @@ export function LoginPage({
             >
               Lupa kata sandi?
             </button>
-            <AuthTextField
-              id="login-google-city"
-              label="Kota (untuk akun Google baru)"
-              type="text"
-              autoComplete="address-level2"
-              value={city}
-              onChange={setCity}
-              required={false}
-            />
           </>
         )}
         {!backendMode && <p className="rounded-md border border-blue-100 bg-blue-50 px-3 py-2 text-[11px] leading-relaxed text-blue-800">

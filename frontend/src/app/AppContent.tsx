@@ -5,6 +5,10 @@ import { LendingWorkspace } from '../components/LendingWorkspace';
 import { MyCopiesView } from '../components/MyCopiesView';
 import { ReputationNotificationsView } from '../components/ReputationNotificationsView';
 import { UserProfileView } from '../components/UserProfileView';
+import { ManageAccountView } from '../pages/user-profile/ManageAccountView';
+import { MyLoanHistoryView } from '../pages/user-profile/MyLoanHistoryView';
+import { MyReputationView } from '../pages/user-profile/MyReputationView';
+import { calculateProfileMetrics } from '../pages/user-profile/profileMetrics';
 import {
   adminAddBook, adminAddCategory, approveLoan, cancelLoan, confirmHandover,
   joinWaitlist, leaveWaitlist, rejectLoan, removeBookCopy, requestExtension,
@@ -36,6 +40,10 @@ export function AppContent({ app }: { app: AppController }) {
     return <CatalogView
       state={state}
       onRequestLoan={(copyId, durationDays) => {
+        if (app.activeUser.role !== 'guest' && !app.activeUser.city.trim()) {
+          app.setLocationPromptOpen(true);
+          return;
+        }
         const actionResult = requestLoan(state, activeUserId, copyId, durationDays);
         runAction(
           actionResult,
@@ -190,8 +198,49 @@ export function AppContent({ app }: { app: AppController }) {
     return <UserProfileView
       state={state}
       inspectedUserId={app.inspectedUserId}
-      onNavigateCatalog={() => setActiveTab('catalog')}
+      onNavigateReputation={() => setActiveTab('profile-reputation')}
+      onNavigateLoanHistory={() => setActiveTab('profile-loans')}
+      onNavigateAccount={() => setActiveTab('profile-account')}
     />;
+  }
+
+  if (
+    activeTab === 'profile-reputation' ||
+    activeTab === 'profile-loans' ||
+    activeTab === 'profile-account'
+  ) {
+    const profileUser = state.users.find((user) => user.id === activeUserId) ?? app.activeUser;
+    const metrics = calculateProfileMetrics(state, profileUser.id);
+    if (activeTab === 'profile-reputation') {
+      return (
+        <MyReputationView
+          profileUser={profileUser}
+          metrics={metrics}
+          events={state.reputation_events.filter((event) => event.user_id === profileUser.id)}
+          onBack={() => setActiveTab('profile')}
+        />
+      );
+    }
+    if (activeTab === 'profile-loans') {
+      return (
+        <MyLoanHistoryView
+          state={state}
+          metrics={metrics}
+          onBack={() => setActiveTab('profile')}
+          onNavigateCatalog={() => setActiveTab('catalog')}
+        />
+      );
+    }
+    return (
+      <ManageAccountView
+        user={profileUser}
+        backendMode={app.backendMode}
+        hasPasswordProvider={app.hasPasswordProvider}
+        onBack={() => setActiveTab('profile')}
+        onSaveCity={app.handleUpdateCity}
+        onChangePassword={app.handleChangePassword}
+      />
+    );
   }
 
   if (activeTab === 'admin') {

@@ -2,7 +2,9 @@ import { FirebaseError } from '@firebase/app';
 import {
   createUserWithEmailAndPassword,
   GoogleAuthProvider,
+  EmailAuthProvider,
   onAuthStateChanged,
+  reauthenticateWithCredential,
   reload,
   sendEmailVerification,
   sendPasswordResetEmail,
@@ -10,6 +12,7 @@ import {
   signInWithPopup,
   signOut,
   updateProfile,
+  updatePassword,
   type User as FirebaseUser,
 } from '@firebase/auth';
 import { Dispatch, SetStateAction, useCallback, useEffect, useRef, useState } from 'react';
@@ -83,6 +86,7 @@ export function useDemoAuth({
   const [verificationCity, setVerificationCity] = useState(storedCity);
   const [verificationError, setVerificationError] = useState('');
   const [authError, setAuthError] = useState('');
+  const [hasPasswordProvider, setHasPasswordProvider] = useState(false);
   const firebaseLoginInProgress = useRef(false);
 
   const activateUser = useCallback((user: User) => {
@@ -100,6 +104,9 @@ export function useDemoAuth({
     firebaseUser: FirebaseUser,
     city: string,
   ): Promise<string | null> => {
+    setHasPasswordProvider(
+      firebaseUser.providerData.some((provider) => provider.providerId === 'password')
+    );
     if (!firebaseUser.email) return 'Akun Firebase tidak memiliki email.';
     if (!firebaseUser.emailVerified) {
       setVerificationEmail(firebaseUser.email);
@@ -146,7 +153,14 @@ export function useDemoAuth({
   useEffect(() => {
     if (!isBackendMode || !isFirebaseConfigured) return undefined;
     const unsubscribe = onAuthStateChanged(getFirebaseAuth(), (firebaseUser) => {
-      if (!firebaseUser || getAccessToken()) return;
+      if (!firebaseUser) {
+        setHasPasswordProvider(false);
+        return;
+      }
+      setHasPasswordProvider(
+        firebaseUser.providerData.some((provider) => provider.providerId === 'password')
+      );
+      if (getAccessToken()) return;
       setVerificationEmail(firebaseUser.email ?? '');
       if (!firebaseUser.emailVerified) {
         setAuthPage('verify-email');
@@ -308,6 +322,63 @@ export function useDemoAuth({
     }
   };
 
+  const handleUpdateCity = async (city: string): Promise<string | null> => {
+    const normalizedCity = city.trim();
+    if (!normalizedCity) return 'Masukkan kota atau lokasi terlebih dahulu.';
+    if (normalizedCity.length > 120) return 'Nama kota tidak boleh lebih dari 120 karakter.';
+    if (isBackendMode) {
+      try {
+        const updatedUser = await apiRequest<User>('/auth/me', {
+          method: 'PATCH',
+          body: { city: normalizedCity },
+        });
+        setState((previousState) => ({
+          ...previousState,
+          users: previousState.users.map((user) =>
+            user.id === updatedUser.id ? updatedUser : user
+          ),
+        }));
+      } catch (error) {
+        return getErrorMessage(error);
+      }
+    } else {
+      setState((previousState) => ({
+        ...previousState,
+        users: previousState.users.map((user) =>
+          user.id === previousState.active_user_id
+            ? { ...user, city: normalizedCity }
+            : user
+        ),
+      }));
+    }
+    showToast(true, 'Lokasi berhasil disimpan.');
+    return null;
+  };
+
+  const handleChangePassword = async (
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<string | null> => {
+    if (!isBackendMode) return 'Pengaturan kata sandi tersedia setelah masuk ke akun Firebase.';
+    if (newPassword.length < 8) return 'Kata sandi baru minimal 8 karakter.';
+    const firebaseUser = getFirebaseAuth().currentUser;
+    if (!firebaseUser?.email) return 'Sesi akun berakhir. Silakan masuk kembali.';
+    if (!firebaseUser.providerData.some((provider) => provider.providerId === 'password')) {
+      return 'Akun ini menggunakan Google. Kata sandi dapat diubah melalui Akun Google.';
+    }
+    if (!currentPassword) return 'Masukkan kata sandi saat ini.';
+    try {
+      const credential = EmailAuthProvider.credential(firebaseUser.email, currentPassword);
+      await reauthenticateWithCredential(firebaseUser, credential);
+      await updatePassword(firebaseUser, newPassword);
+      setHasPasswordProvider(true);
+      showToast(true, 'Kata sandi berhasil diubah.');
+      return null;
+    } catch (error) {
+      return getFirebaseErrorMessage(error);
+    }
+  };
+
   const handleCancelVerification = async () => {
     try {
       if (isFirebaseConfigured) await signOut(getFirebaseAuth());
@@ -316,6 +387,7 @@ export function useDemoAuth({
       setVerificationEmail('');
       setVerificationError('');
       clearAccessToken();
+      setHasPasswordProvider(false);
       setAuthPage('login');
     } catch (error) {
       showToast(false, getFirebaseErrorMessage(error));
@@ -332,6 +404,7 @@ export function useDemoAuth({
   const handleLogout = () => {
     if (isBackendMode) {
       clearAccessToken();
+      setHasPasswordProvider(false);
       if (isFirebaseConfigured) {
         void signOut(getFirebaseAuth()).catch((error: unknown) => {
           showToast(false, getFirebaseErrorMessage(error));
@@ -381,9 +454,12 @@ export function useDemoAuth({
     verificationCity,
     verificationError,
     authError,
+    hasPasswordProvider,
     handleDemoLogin,
     handleDemoRegister,
     handleGoogleLogin,
+    handleUpdateCity,
+    handleChangePassword,
     handleSendPasswordReset,
     handleResendVerification,
     handleCheckVerification,

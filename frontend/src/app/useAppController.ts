@@ -28,6 +28,9 @@ export type NavTab =
   | 'add-copy'
   | 'reputation'
   | 'profile'
+  | 'profile-reputation'
+  | 'profile-loans'
+  | 'profile-account'
   | 'admin';
 
 export const STORAGE_KEY = 'pustakatetangga_p2p_state_v1';
@@ -40,6 +43,9 @@ export const PAGE_TITLES: Record<NavTab, { title: string; subtitle: string }> = 
   'add-copy': { title: 'Tambah Koleksi Buku', subtitle: 'Tulis judul, penulis, serta atur kondisi dan catatan pertemuan untuk peminjam' },
   reputation: { title: 'Notifikasi', subtitle: 'Kabar terbaru peminjaman dan daftar tunggu buku' },
   profile: { title: 'Profil Pembaca', subtitle: 'Riwayat pinjam-meminjam dan penilaian kebiasaan membaca di komunitas' },
+  'profile-reputation': { title: 'Penilaian Saya', subtitle: 'Lihat poin reputasi dan perubahan skor akunmu' },
+  'profile-loans': { title: 'Riwayat Pinjam-Meminjam', subtitle: 'Lihat buku yang pernah kamu pinjam dan pinjamkan' },
+  'profile-account': { title: 'Kelola Akun Saya', subtitle: 'Perbarui lokasi dan pengaturan kata sandi' },
   admin: { title: 'Kelola Katalog', subtitle: 'Tambah kategori, judul buku baru, dan pantau aktivitas komunitas' },
 };
 
@@ -65,6 +71,7 @@ export function useAppController() {
   );
   const [pendingBackendActions, setPendingBackendActions] = useState(0);
   const [activeTab, setActiveTab] = useState<NavTab>('catalog');
+  const [locationPromptOpen, setLocationPromptOpen] = useState(false);
   const [inspectedUserId, setInspectedUserId] = useState(state.active_user_id);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [toast, setToast] = useState<{ ok: boolean; text: string } | null>(null);
@@ -173,6 +180,10 @@ export function useAppController() {
       showToast(true, successMessage);
       return true;
     } catch (error) {
+      if (error instanceof ApiError && error.code === 'profile_incomplete') {
+        setLocationPromptOpen(true);
+        return false;
+      }
       if (error instanceof ApiError && error.status === 401) {
         clearAccessToken();
         demoAuth.setAuthPage('login');
@@ -266,6 +277,7 @@ export function useAppController() {
   return {
     state, setState, activeTab, setActiveTab, inspectedUserId, setInspectedUserId,
     mobileNavOpen, setMobileNavOpen, toast, setToast, tutorialOpen, setTutorialOpen,
+    locationPromptOpen, setLocationPromptOpen,
     tutorialStepIndex, tourOpenDemoBookSignal, activeUser, unreadNotifCount,
     isInitialBackendLoad, pendingBackendActions,
     navItems, currentMeta: PAGE_TITLES[activeTab], showToast, startTutorial, applyAction,

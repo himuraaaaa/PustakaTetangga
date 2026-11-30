@@ -28,6 +28,17 @@ func (p *Postgres) GetUser(ctx context.Context, id string) (domain.User, error) 
 	return user, normalizeDBError(err)
 }
 
+func (p *Postgres) UpdateUserCity(ctx context.Context, id, city string) (domain.User, error) {
+	var user domain.User
+	err := p.db.QueryRowContext(ctx, `
+		UPDATE users SET city=$2
+		WHERE id=$1
+		RETURNING id::text, name, email, role, city, reputation_score, created_at`,
+		id, city).
+		Scan(&user.ID, &user.Name, &user.Email, &user.Role, &user.City, &user.ReputationScore, &user.CreatedAt)
+	return user, normalizeDBError(err)
+}
+
 func (p *Postgres) CreateUser(ctx context.Context, name, email, hash, city, role string) (domain.User, error) {
 	var user domain.User
 	err := p.db.QueryRowContext(ctx, `

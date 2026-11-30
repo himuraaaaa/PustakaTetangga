@@ -24,6 +24,7 @@ export function AppSidebar({ app }: { app: SidebarProps }) {
           {app.navItems.map((item) => {
             const Icon = item.icon;
             const isActive = app.activeTab === item.id ||
+              (item.id === 'profile' && app.activeTab.startsWith('profile-')) ||
               (item.id === 'my-copies' && app.activeTab === 'add-copy');
             return (
               <button

@@ -44,10 +44,6 @@ export function RegisterPage({
     setErrorMessage(onBrowseAsGuest() ?? '');
   };
   const handleGoogleLogin = async () => {
-    if (!city.trim()) {
-      setErrorMessage('Masukkan kota untuk melanjutkan pendaftaran dengan Google.');
-      return;
-    }
     setSubmitting(true);
     try {
       setErrorMessage((await onGoogleLogin(city)) ?? '');
@@ -94,11 +90,12 @@ export function RegisterPage({
         />
         <AuthTextField
           id="register-city"
-          label="Kota"
+          label="Kota (wajib untuk daftar email; boleh dikosongkan untuk Google)"
           type="text"
           autoComplete="address-level2"
           value={city}
           onChange={setCity}
+          required={false}
         />
         <AuthTextField
           id="register-password"

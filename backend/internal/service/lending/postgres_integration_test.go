@@ -106,6 +106,14 @@ func TestPostgresLoanLifecycleAndLimits(t *testing.T) {
 	var clockMu sync.Mutex
 	now := time.Now().UTC().Truncate(time.Second)
 	lending := NewLending(store)
+	locationless, err := store.CreateUser(ctx, "No Location", prefix+"-no-location@example.test",
+		"integration-test-password-hash", "", string(domain.RoleMember))
+	if err != nil {
+		t.Fatalf("create user without location: %v", err)
+	}
+	if _, err = lending.RequestLoan(ctx, locationless.ID, copies[0].ID, 14); !errors.Is(err, domain.ErrProfileIncomplete) {
+		t.Fatalf("request loan without location error = %v, want profile incomplete", err)
+	}
 	lending.now = func() time.Time {
 		clockMu.Lock()
 		defer clockMu.Unlock()

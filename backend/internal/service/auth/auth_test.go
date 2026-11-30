@@ -24,6 +24,11 @@ func (s *testAuthStore) GetUser(context.Context, string) (domain.User, error) {
 	return s.user, nil
 }
 
+func (s *testAuthStore) UpdateUserCity(_ context.Context, _ string, city string) (domain.User, error) {
+	s.user.City = city
+	return s.user, nil
+}
+
 func (s *testAuthStore) UpsertFirebaseUser(_ context.Context, uid, email, name, city string) (domain.User, error) {
 	s.upsertCalled = true
 	s.uid, s.email, s.name, s.city = uid, email, name, city
@@ -40,6 +45,22 @@ type testFirebaseVerifier struct {
 
 func (v testFirebaseVerifier) Verify(context.Context, string) (FirebaseIdentity, error) {
 	return v.identity, v.err
+}
+
+func TestUpdateCityRequiresAndTrimsLocation(t *testing.T) {
+	store := &testAuthStore{user: domain.User{ID: "user-123"}}
+	service := NewAuth(store, "test-secret-with-at-least-32-characters", time.Hour, nil)
+
+	user, err := service.UpdateCity(context.Background(), "user-123", "  Jakarta  ")
+	if err != nil {
+		t.Fatalf("UpdateCity() error = %v", err)
+	}
+	if user.City != "Jakarta" {
+		t.Fatalf("UpdateCity() city = %q, want trimmed city", user.City)
+	}
+	if _, err := service.UpdateCity(context.Background(), "user-123", " "); !errors.Is(err, domain.ErrInvalid) {
+		t.Fatalf("UpdateCity() blank error = %v, want invalid", err)
+	}
 }
 
 func TestLoginWithFirebaseRequiresVerifiedEmail(t *testing.T) {

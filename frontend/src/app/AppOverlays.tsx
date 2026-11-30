@@ -1,11 +1,13 @@
 import { X } from 'lucide-react';
 import { InteractiveTutorial } from '../components/InteractiveTutorial';
+import { LocationRequiredDialog } from '../components/LocationRequiredDialog';
 import { AppController } from './useAppController';
 
 type OverlayProps = Pick<AppController,
   'tutorialOpen' | 'tutorialStepIndex' | 'handleTutorialStepChange' |
   'handleCloseTutorial' | 'handleCompleteTutorial' | 'handleTriggerStepAction' |
   'toast' | 'setToast'
+  | 'locationPromptOpen' | 'setLocationPromptOpen' | 'setActiveTab'
 >;
 
 export function AppOverlays({ app }: { app: OverlayProps }) {
@@ -19,6 +21,15 @@ export function AppOverlays({ app }: { app: OverlayProps }) {
         onComplete={app.handleCompleteTutorial}
         onTriggerStepAction={app.handleTriggerStepAction}
       />
+      {app.locationPromptOpen && (
+        <LocationRequiredDialog
+          onClose={() => app.setLocationPromptOpen(false)}
+          onOpenAccount={() => {
+            app.setLocationPromptOpen(false);
+            app.setActiveTab('profile-account');
+          }}
+        />
+      )}
       {app.toast && (
         <div
           role="status"

@@ -14,17 +14,19 @@ export function ProfileLoanHistory({
   historyTab,
   onHistoryTabChange,
   onNavigateCatalog,
+  fullWidth = false,
 }: {
   state: AppState;
   metrics: ProfileMetrics;
   historyTab: HistoryTab;
   onHistoryTabChange: (tab: HistoryTab) => void;
   onNavigateCatalog: () => void;
+  fullWidth?: boolean;
 }) {
   const activeLoans: Loan[] =
     historyTab === 'borrowed' ? metrics.borrowedLoans : metrics.lentLoans;
   return (
-    <div className="lg:col-span-7">
+    <div className={fullWidth ? 'lg:col-span-12' : 'lg:col-span-7'}>
       <div className="border-b border-[#E6E4DD] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-2 pb-3 sm:pb-3">
           <Award className="h-4 w-4 text-[#E85D2A]" />

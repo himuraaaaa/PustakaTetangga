@@ -26,7 +26,7 @@ export function ProfileReputationScore({
           {profileUser.reputation_score}
         </span>
         <span className="text-xs text-zinc-500">
-          poin · {profileUser.name} · {profileUser.city}
+          poin · {profileUser.name} · {profileUser.city || 'Lokasi belum diisi'}
         </span>
       </div>
 

@@ -51,6 +51,7 @@ func (a *API) registerPublicRoutes(v1 *gin.RouterGroup) {
 
 func (a *API) registerProtectedRoutes(v1 *gin.RouterGroup) {
 	v1.GET("/auth/me", a.me)
+	v1.PATCH("/auth/me", a.updateMe)
 	v1.POST("/copies", a.addCopy)
 	v1.PATCH("/copies/:id", a.updateCopy)
 	v1.DELETE("/copies/:id", a.removeCopy)

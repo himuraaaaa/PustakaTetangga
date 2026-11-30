@@ -34,7 +34,7 @@ export function ProfileIdentity({
           <p className="text-xs text-zinc-500 flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="inline-flex items-center gap-1">
               <MapPin className="h-3.5 w-3.5 text-zinc-400" />
-              {profileUser.city}
+              {profileUser.city || 'Lokasi belum diisi'}
             </span>
             <span>·</span>
             <span className="inline-flex items-center gap-1">

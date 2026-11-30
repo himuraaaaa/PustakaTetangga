@@ -11,6 +11,7 @@ type Store interface {
 	WithTx(context.Context, func(Tx) error) error
 	FindUserByEmail(context.Context, string) (domain.User, string, error)
 	GetUser(context.Context, string) (domain.User, error)
+	UpdateUserCity(context.Context, string, string) (domain.User, error)
 	CreateUser(context.Context, string, string, string, string, string) (domain.User, error)
 	ListCategories(context.Context) ([]domain.Category, error)
 	CreateCategory(context.Context, string) (domain.Category, error)

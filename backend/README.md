@@ -56,6 +56,7 @@ Frontend menggunakan Firebase Authentication untuk Google Sign-In, email/kata sa
 | `POST` | `/api/v1/auth/register` | Deprecated; mengembalikan HTTP `410` |
 | `POST` | `/api/v1/auth/login` | Deprecated; mengembalikan HTTP `410` |
 | `GET` | `/api/v1/auth/me` | Login |
+| `PATCH` | `/api/v1/auth/me` | Login; memperbarui kota akun |
 | `GET` | `/api/v1/categories` | Publik |
 | `GET` | `/api/v1/covers/:filename` | Publik; proxy gambar dari R2, cache satu tahun |
 | `GET` | `/api/v1/books?q=&category_id=&availability=&page=&page_size=` | Publik |

@@ -35,3 +35,5 @@ The simulator remains the default. To use the Go API, set `VITE_API_BASE_URL` in
 Start the backend first and make sure its `CORS_ORIGINS` includes the frontend origin (default `http://localhost:3000`). See [the backend README](../backend/README.md) for database and API setup.
 
 When `VITE_API_BASE_URL` is unset, login, registration, and guest browsing continue to use the local demo simulator; passwords are not verified or stored in that mode.
+
+Google users can sign in without a location. A city is required before requesting a loan and can be added later under **Profil Saya → Kelola Akun Saya**. The profile also provides separate pages for reputation changes and borrowing/lending history.

@@ -15,6 +15,7 @@ import (
 type authStore interface {
 	GetUser(context.Context, string) (domain.User, error)
 	UpsertFirebaseUser(context.Context, string, string, string, string) (domain.User, error)
+	UpdateUserCity(context.Context, string, string) (domain.User, error)
 }
 
 type FirebaseIdentity struct {
@@ -90,6 +91,14 @@ func (s *AuthService) LoginWithFirebase(ctx context.Context, idToken, name, city
 
 func (s *AuthService) Me(ctx context.Context, userID string) (domain.User, error) {
 	return s.store.GetUser(ctx, userID)
+}
+
+func (s *AuthService) UpdateCity(ctx context.Context, userID, city string) (domain.User, error) {
+	city = strings.TrimSpace(city)
+	if city == "" || len(city) > 120 {
+		return domain.User{}, domain.ErrInvalid
+	}
+	return s.store.UpdateUserCity(ctx, userID, city)
 }
 
 func (s *AuthService) PublicProfile(ctx context.Context, userID string) (domain.PublicProfile, error) {

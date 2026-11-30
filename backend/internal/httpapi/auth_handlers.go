@@ -42,6 +42,22 @@ func (a *API) me(c *gin.Context) {
 	respond(c, http.StatusOK, user)
 }
 
+func (a *API) updateMe(c *gin.Context) {
+	var body struct {
+		City string `json:"city" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		respondError(c, domain.ErrInvalid)
+		return
+	}
+	user, err := a.auth.UpdateCity(c.Request.Context(), actorID(c), body.City)
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	respond(c, http.StatusOK, user)
+}
+
 func (a *API) publicProfile(c *gin.Context) {
 	profile, err := a.auth.PublicProfile(c.Request.Context(), c.Param("id"))
 	if err != nil {

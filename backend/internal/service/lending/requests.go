@@ -31,6 +31,9 @@ func (s *LendingService) RequestLoan(ctx context.Context, borrowerID, copyID str
 		if user.Role != domain.RoleMember && user.Role != domain.RoleAdmin {
 			return domain.ErrForbidden
 		}
+		if strings.TrimSpace(user.City) == "" {
+			return domain.ErrProfileIncomplete
+		}
 		copy, title, err := tx.LockCopy(copyID)
 		if err != nil {
 			return err

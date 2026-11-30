@@ -11,6 +11,8 @@ import (
 func respondError(c *gin.Context, err error) {
 	status, code, message := http.StatusInternalServerError, "internal_error", "Terjadi kesalahan pada server."
 	switch {
+	case errors.Is(err, domain.ErrProfileIncomplete):
+		status, code, message = http.StatusUnprocessableEntity, "profile_incomplete", "Lengkapi lokasi di pengaturan akun sebelum mengajukan peminjaman."
 	case errors.Is(err, domain.ErrInvalid):
 		status, code, message = http.StatusBadRequest, "invalid_request", "Data permintaan tidak valid."
 	case errors.Is(err, domain.ErrUnauthorized):
