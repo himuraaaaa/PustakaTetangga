@@ -41,8 +41,13 @@ export function BookImageField({
         return;
       }
       onChange(resized);
-    } catch (e) {
-      setError('Gagal memproses gambar. Coba file lain.');
+    } catch (error) {
+      setError(
+        error instanceof Error &&
+          error.message === 'Browser ini tidak mendukung konversi gambar ke WebP.'
+          ? error.message
+          : 'Gagal memproses gambar. Pastikan formatnya didukung browser dan coba file lain.'
+      );
     } finally {
       setLoading(false);
     }
@@ -107,7 +112,7 @@ export function BookImageField({
           <div className="space-y-2 pt-1">
             <p className="text-[11px] text-zinc-500 leading-snug">
               {value.startsWith('data:')
-                ? `${dataUrlSizeKb(value)} KB · Klik ganti untuk foto baru.`
+                ? `${dataUrlSizeKb(value)} KB · WebP · Klik ganti untuk foto baru.`
                 : 'Sampul katalog · Klik ganti untuk foto baru.'}
             </p>
             <div className="flex gap-2">
@@ -148,7 +153,7 @@ export function BookImageField({
                   Klik atau seret foto sampul ke sini
                 </p>
                 <p className="text-[11px] text-zinc-400">
-                  JPG / PNG / WebP · maks. ~500 KB
+                  Format gambar yang didukung browser → WebP · maks. ~500 KB
                 </p>
               </div>
             </>

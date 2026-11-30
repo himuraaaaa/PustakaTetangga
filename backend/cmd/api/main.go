@@ -17,6 +17,7 @@ import (
 	"github.com/pustakatetangga/backend/internal/service/auth"
 	"github.com/pustakatetangga/backend/internal/service/catalog"
 	"github.com/pustakatetangga/backend/internal/service/lending"
+	"github.com/pustakatetangga/backend/internal/storage/r2"
 )
 
 func main() {
@@ -27,6 +28,19 @@ func main() {
 	}
 	if cfg.Environment == "development" {
 		slog.SetLogLoggerLevel(slog.LevelDebug)
+	}
+
+	var coverStorage catalog.CoverStorage
+	if cfg.R2Enabled() {
+		coverStorage, err = r2.New(r2.Config{
+			AccountID: cfg.R2AccountID, AccessKeyID: cfg.R2AccessKeyID,
+			SecretAccessKey: cfg.R2SecretAccessKey, Bucket: cfg.R2Bucket,
+			PublicBaseURL: cfg.R2PublicBaseURL,
+		})
+		if err != nil {
+			slog.Error("R2 storage startup failed", "error", err)
+			os.Exit(1)
+		}
 	}
 
 	rootCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -40,7 +54,7 @@ func main() {
 
 	store := postgres.NewPostgres(db)
 	authService := auth.NewAuth(store, cfg.JWTSecret, cfg.JWTTTL)
-	catalogService := catalog.NewCatalog(store)
+	catalogService := catalog.NewCatalog(store, coverStorage)
 	lendingService := lending.NewLending(store)
 	router := httpapi.NewRouter(cfg, authService, catalogService, lendingService)
 	server := &http.Server{

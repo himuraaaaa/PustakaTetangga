@@ -56,8 +56,13 @@ func (s *CatalogService) AddCopy(ctx context.Context, ownerID, bookID, title, au
 		ISBN: isbn, Title: title, Author: author, CoverURL: coverURL,
 		AccentHex: "#2563EB", Synopsis: synopsis, CategoryID: categoryID,
 	}
+	storedCoverURL, uploadedKey, err := s.storeCover(ctx, book.CoverURL)
+	if err != nil {
+		return CopyRegistration{}, err
+	}
+	book.CoverURL = storedCoverURL
 	var result CopyRegistration
-	err := s.store.WithTx(ctx, func(tx repository.Tx) error {
+	err = s.store.WithTx(ctx, func(tx repository.Tx) error {
 		createdBook, err := tx.CreateBook(book)
 		if err != nil {
 			return err
@@ -71,7 +76,10 @@ func (s *CatalogService) AddCopy(ctx context.Context, ownerID, bookID, title, au
 		result = CopyRegistration{Book: createdBook, Copy: createdCopy}
 		return nil
 	})
-	return result, err
+	if err != nil {
+		return CopyRegistration{}, s.cleanupUploadedCover(ctx, uploadedKey, err)
+	}
+	return result, nil
 }
 
 func (s *CatalogService) UpdateCopy(ctx context.Context, actorID, copyID, condition, status, notes string, hasNotes bool) (domain.BookCopy, error) {

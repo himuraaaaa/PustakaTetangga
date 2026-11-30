@@ -58,3 +58,53 @@ func TestLoadAcceptsExternalSchedulerWithStrongCronSecret(t *testing.T) {
 		t.Fatalf("OverdueScheduler = %q, want %q", cfg.OverdueScheduler, "external")
 	}
 }
+
+func TestLoadRequiresR2InProduction(t *testing.T) {
+	setR2TestEnvironment(t)
+	t.Setenv("APP_ENV", "production")
+
+	_, err := Load()
+	if err == nil || !strings.Contains(err.Error(), "R2 storage configuration is required") {
+		t.Fatalf("Load() error = %v, want R2 production configuration error", err)
+	}
+}
+
+func TestLoadRejectsPartialR2Configuration(t *testing.T) {
+	setR2TestEnvironment(t)
+	t.Setenv("R2_ACCOUNT_ID", "account")
+
+	_, err := Load()
+	if err == nil || !strings.Contains(err.Error(), "must be set together") {
+		t.Fatalf("Load() error = %v, want incomplete R2 configuration error", err)
+	}
+}
+
+func TestLoadAcceptsCompleteR2Configuration(t *testing.T) {
+	setR2TestEnvironment(t)
+	t.Setenv("R2_ACCOUNT_ID", strings.Repeat("a", 32))
+	t.Setenv("R2_ACCESS_KEY_ID", "access")
+	t.Setenv("R2_SECRET_ACCESS_KEY", "secret")
+	t.Setenv("R2_BUCKET", "covers")
+	t.Setenv("R2_PUBLIC_BASE_URL", "https://pub.example.test/")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if !cfg.R2Enabled() || cfg.R2PublicBaseURL != "https://pub.example.test" {
+		t.Fatalf("R2 config = %+v, want enabled with normalized public URL", cfg)
+	}
+}
+
+func setR2TestEnvironment(t *testing.T) {
+	t.Helper()
+	t.Setenv("APP_ENV", "development")
+	t.Setenv("DATABASE_URL", "postgres://localhost/test")
+	t.Setenv("JWT_SECRET", strings.Repeat("j", 32))
+	t.Setenv("OVERDUE_SCHEDULER", "process")
+	t.Setenv("R2_ACCOUNT_ID", "")
+	t.Setenv("R2_ACCESS_KEY_ID", "")
+	t.Setenv("R2_SECRET_ACCESS_KEY", "")
+	t.Setenv("R2_BUCKET", "")
+	t.Setenv("R2_PUBLIC_BASE_URL", "")
+}

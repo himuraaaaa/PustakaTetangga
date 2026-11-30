@@ -15,7 +15,7 @@ export function fileToDataUrl(file: File): Promise<string> {
 
 /**
  * Resize gambar agar tidak terlalu besar disimpan di localStorage.
- * Max 600 x 800 px, kualitas JPEG 0.82.
+ * Max 600 x 800 px, kualitas WebP 0.82.
  */
 export function resizeImageDataUrl(
   dataUrl: string,
@@ -36,7 +36,12 @@ export function resizeImageDataUrl(
         return;
       }
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      resolve(canvas.toDataURL('image/jpeg', 0.82));
+      const webpDataUrl = canvas.toDataURL('image/webp', 0.82);
+      if (!webpDataUrl.startsWith('data:image/webp;base64,')) {
+        reject(new Error('Browser ini tidak mendukung konversi gambar ke WebP.'));
+        return;
+      }
+      resolve(webpDataUrl);
     };
     img.onerror = () => reject(new Error('Gagal memuat gambar.'));
     img.src = dataUrl;

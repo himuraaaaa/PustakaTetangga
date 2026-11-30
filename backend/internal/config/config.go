@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -12,15 +13,20 @@ import (
 )
 
 type Config struct {
-	Environment      string
-	HTTPAddr         string
-	DatabaseURL      string
-	JWTSecret        string
-	CronSecret       string
-	JWTTTL           time.Duration
-	CORSOrigins      []string
-	OverdueInterval  time.Duration
-	OverdueScheduler string
+	Environment       string
+	HTTPAddr          string
+	DatabaseURL       string
+	JWTSecret         string
+	CronSecret        string
+	JWTTTL            time.Duration
+	CORSOrigins       []string
+	OverdueInterval   time.Duration
+	OverdueScheduler  string
+	R2AccountID       string
+	R2AccessKeyID     string
+	R2SecretAccessKey string
+	R2Bucket          string
+	R2PublicBaseURL   string
 }
 
 func Load() (Config, error) {
@@ -28,13 +34,18 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("load .env: %w", err)
 	}
 	cfg := Config{
-		Environment:      env("APP_ENV", "development"),
-		HTTPAddr:         httpAddr(),
-		DatabaseURL:      os.Getenv("DATABASE_URL"),
-		JWTSecret:        os.Getenv("JWT_SECRET"),
-		CronSecret:       env("CRON_SECRET", ""),
-		CORSOrigins:      split(env("CORS_ORIGINS", "http://localhost:3000")),
-		OverdueScheduler: env("OVERDUE_SCHEDULER", "process"),
+		Environment:       env("APP_ENV", "development"),
+		HTTPAddr:          httpAddr(),
+		DatabaseURL:       os.Getenv("DATABASE_URL"),
+		JWTSecret:         os.Getenv("JWT_SECRET"),
+		CronSecret:        env("CRON_SECRET", ""),
+		CORSOrigins:       split(env("CORS_ORIGINS", "http://localhost:3000")),
+		OverdueScheduler:  env("OVERDUE_SCHEDULER", "process"),
+		R2AccountID:       strings.TrimSpace(os.Getenv("R2_ACCOUNT_ID")),
+		R2AccessKeyID:     strings.TrimSpace(os.Getenv("R2_ACCESS_KEY_ID")),
+		R2SecretAccessKey: strings.TrimSpace(os.Getenv("R2_SECRET_ACCESS_KEY")),
+		R2Bucket:          strings.TrimSpace(os.Getenv("R2_BUCKET")),
+		R2PublicBaseURL:   strings.TrimRight(strings.TrimSpace(os.Getenv("R2_PUBLIC_BASE_URL")), "/"),
 	}
 	if cfg.DatabaseURL == "" {
 		return Config{}, fmt.Errorf("DATABASE_URL is required")
@@ -57,7 +68,40 @@ func Load() (Config, error) {
 	if cfg.OverdueScheduler == "external" && len(cfg.CronSecret) < 32 {
 		return Config{}, fmt.Errorf("CRON_SECRET must be at least 32 characters when OVERDUE_SCHEDULER is external")
 	}
+	if err := cfg.validateR2(); err != nil {
+		return Config{}, err
+	}
 	return cfg, nil
+}
+
+func (c Config) R2Enabled() bool {
+	return c.R2AccountID != "" && c.R2AccessKeyID != "" && c.R2SecretAccessKey != "" &&
+		c.R2Bucket != "" && c.R2PublicBaseURL != ""
+}
+
+func (c Config) validateR2() error {
+	values := []string{c.R2AccountID, c.R2AccessKeyID, c.R2SecretAccessKey, c.R2Bucket, c.R2PublicBaseURL}
+	set := 0
+	for _, value := range values {
+		if value != "" {
+			set++
+		}
+	}
+	if set != 0 && set != len(values) {
+		return fmt.Errorf("R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET, and R2_PUBLIC_BASE_URL must be set together")
+	}
+	if set == 0 {
+		if c.Environment == "production" {
+			return fmt.Errorf("R2 storage configuration is required when APP_ENV is production")
+		}
+		return nil
+	}
+	publicURL, err := url.Parse(c.R2PublicBaseURL)
+	if err != nil || publicURL.Scheme != "https" || publicURL.Host == "" ||
+		publicURL.User != nil || publicURL.RawQuery != "" || publicURL.Fragment != "" {
+		return fmt.Errorf("R2_PUBLIC_BASE_URL must be an HTTPS URL without credentials, query, or fragment")
+	}
+	return nil
 }
 
 func httpAddr() string {

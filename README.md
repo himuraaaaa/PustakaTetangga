@@ -29,7 +29,7 @@ Demo mendukung simulator lokal di browser. Integrasi REST API Go tersedia untuk 
 ## Fitur utama
 
 - **Jelajahi katalog** — cari dan filter buku, lihat detail, kondisi eksemplar, serta profil pemilik.
-- **Kelola koleksi** — daftarkan buku yang ingin dipinjamkan dan kelola ketersediaannya.
+- **Kelola koleksi** — daftarkan buku yang ingin dipinjamkan, kelola ketersediaannya, dan unggah sampul yang otomatis di-resize serta dikonversi ke WebP.
 - **Alur pinjam yang jelas** — request, persetujuan atau penolakan, konfirmasi serah-terima oleh kedua pihak, perpanjangan, dan pengembalian.
 - **Waitlist dan notifikasi** — antrean FIFO untuk buku yang sedang dipinjam, dengan pemberitahuan saat tersedia.
 - **Reputasi komunitas** — riwayat aktivitas dan perubahan reputasi terkait transaksi.
@@ -45,9 +45,11 @@ flowchart LR
     Services["Auth · Catalog · Lending"]
     Repositories["Repository / PostgreSQL adapter"]
     Database[("PostgreSQL")]
+    ObjectStorage[("Cloudflare R2")]
 
     Browser -->|"JSON · /api/v1"| API
     API --> Services --> Repositories --> Database
+    API -->|"Cover uploads"| ObjectStorage
 ```
 
 Backend disusun per tanggung jawab: model domain, service, kontrak repository, adapter PostgreSQL, dan HTTP API. Aturan transaksi penting—seperti mencegah peminjaman ganda, mencatat audit event, notifikasi, dan reputasi—dijalankan secara atomik di PostgreSQL.
@@ -59,6 +61,7 @@ Backend disusun per tanggung jawab: model domain, service, kontrak repository, a
 | Frontend | React 19, TypeScript, Vite, Tailwind CSS |
 | Backend | Go 1.25, Gin, JWT, bcrypt |
 | Database | PostgreSQL 14+, pgx |
+| Object storage | Cloudflare R2 untuk cover buku |
 | Deployment target | Vercel untuk frontend/backend, Neon untuk PostgreSQL |
 
 ## Menjalankan secara lokal
@@ -118,4 +121,4 @@ npm run build
 
 Demo frontend tersedia di [frontend-psi-five-79.vercel.app](https://frontend-psi-five-79.vercel.app/). Untuk mode API, set `VITE_API_BASE_URL` ke URL backend lengkap dengan `/api/v1`, misalnya `https://<domain-backend>/api/v1`, lalu redeploy frontend.
 
-Panduan setup Vercel + Neon, variabel environment, backup/restore, dan batas Cron Hobby ada di [backend/README.md](backend/README.md). Jangan commit `.env` atau memasukkan kredensial database ke variabel frontend `VITE_*`.
+Panduan setup Vercel + Neon + R2, variabel environment, backup/restore, dan batas Cron Hobby ada di [backend/README.md](backend/README.md). Jangan commit `.env` atau memasukkan kredensial database/storage ke variabel frontend `VITE_*`.

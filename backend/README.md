@@ -26,6 +26,13 @@ Konfigurasi dibaca dari environment:
 | `CORS_ORIGINS` | `http://localhost:3000` | Daftar origin dipisahkan koma |
 | `OVERDUE_INTERVAL` | `1h` | Frekuensi scheduler due/overdue |
 | `OVERDUE_SCHEDULER` | `process` | `process` untuk ticker lokal atau `external` untuk scheduler platform |
+| `R2_ACCOUNT_ID` | — | Cloudflare Account ID untuk endpoint S3-compatible |
+| `R2_ACCESS_KEY_ID` | — | Access Key ID token R2 |
+| `R2_SECRET_ACCESS_KEY` | — | Secret Access Key token R2 |
+| `R2_BUCKET` | — | Nama bucket cover |
+| `R2_PUBLIC_BASE_URL` | — | URL publik bucket, misalnya URL Public Development (`https://pub-....r2.dev`) |
+
+Saat `APP_ENV=production`, semua variabel R2 wajib diisi. Di development, bila R2 belum dikonfigurasi, data URI cover tetap memakai perilaku lama dan tersimpan di PostgreSQL.
 
 Alternatifnya, set environment variable langsung di PowerShell:
 
@@ -92,6 +99,7 @@ psql $env:DATABASE_URL -c "UPDATE users SET role='admin' WHERE email='admin@cont
 - Waktu bersumber dari server UTC; simulasi actor switcher dan simulated clock tetap menjadi tanggung jawab frontend.
 - Kategori awal mengikuti kategori seed frontend. Member dapat mendaftarkan eksemplar untuk judul katalog atau membuat judul baru beserta eksemplar secara atomik.
 - Ukuran body HTTP dibatasi 5 MiB; cover baru menerima URL HTTP(S) atau data URI gambar JPEG/PNG/WebP/GIF hingga 4 MiB hasil decode.
+- Data URI cover yang dikirim saat membuat buku/eksemplar diunggah ke Cloudflare R2; PostgreSQL hanya menyimpan URL publiknya. URL eksternal yang sudah ada tetap digunakan. Data URI lama di database tidak dimigrasikan otomatis.
 - Log terstruktur HTTP mencatat method, route, status, dan durasi; error 5xx juga mencatat penyebab internal tanpa mencatat body request. Scheduler mencatat durasi, hasil, dan error tiap eksekusi.
 
 ## Pengembangan
@@ -140,5 +148,16 @@ Tambahkan environment variables pada Vercel (Production dan Preview sesuai kebut
 - `CRON_SECRET`: secret acak minimal 32 karakter; Vercel Cron mengirimkannya sebagai `Authorization: Bearer <CRON_SECRET>`.
 - `OVERDUE_SCHEDULER=external` agar ticker per proses tidak ikut berjalan.
 - `CORS_ORIGINS`: origin frontend yang tepat, tanpa slash di akhir.
+- `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, dan `R2_PUBLIC_BASE_URL` untuk mengaktifkan penyimpanan cover.
 
 `CRON_SECRET` wajib saat mode external; request tanpa bearer secret yang cocok ditolak. Jangan mengaktifkan mode external sebelum secret tersedia di environment Vercel. Cron menggunakan UTC dan berjalan pada deployment production; untuk Preview/staging, uji endpoint secara manual dengan header bearer dan database Neon terpisah sebelum mengarahkan frontend production.
+
+Buat token R2 dengan izin **Object Read & Write** terbatas pada bucket cover. Masukkan Access Key ID dan Secret Access Key langsung sebagai environment variables rahasia Vercel; jangan kirim lewat chat, jangan gunakan variabel `VITE_*`, dan jangan commit ke repository. Set `R2_PUBLIC_BASE_URL` ke Public Development URL bucket yang sudah diaktifkan.
+
+Untuk memindahkan cover lama, siapkan variabel backend yang diwajibkan (termasuk `DATABASE_URL` dan `JWT_SECRET`) serta kelima variabel R2 di environment lokal backend atau `.env` yang tidak di-commit, lalu jalankan dari folder `backend`:
+
+```powershell
+go run .\cmd\migrate-covers
+```
+
+Perintah ini hanya memilih cover data URI, memperbarui URL database setelah upload berhasil, dan aman dijalankan ulang jika sebagian proses terhenti. Pengurangan ukuran yang terlihat di Neon mungkin tertunda karena PostgreSQL perlu mereklamasi ruang setelah update. Public Development URL cocok untuk pengujian; untuk penggunaan produksi jangka panjang, pertimbangkan custom domain R2.

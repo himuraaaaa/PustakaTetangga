@@ -22,7 +22,8 @@ type catalogStore interface {
 }
 
 type CatalogService struct {
-	store catalogStore
+	store        catalogStore
+	coverStorage CoverStorage
 }
 
 type CopyRegistration struct {
@@ -30,8 +31,8 @@ type CopyRegistration struct {
 	Copy domain.BookCopy `json:"copy"`
 }
 
-func NewCatalog(store catalogStore) *CatalogService {
-	return &CatalogService{store: store}
+func NewCatalog(store catalogStore, coverStorage CoverStorage) *CatalogService {
+	return &CatalogService{store: store, coverStorage: coverStorage}
 }
 
 func (s *CatalogService) Categories(ctx context.Context) ([]domain.Category, error) {
@@ -94,7 +95,16 @@ func (s *CatalogService) AddBook(ctx context.Context, item domain.Book) (domain.
 	if len(item.AccentHex) > 7 {
 		return domain.Book{}, domain.ErrInvalid
 	}
-	return s.store.CreateBook(ctx, item)
+	storedCoverURL, uploadedKey, err := s.storeCover(ctx, item.CoverURL)
+	if err != nil {
+		return domain.Book{}, err
+	}
+	item.CoverURL = storedCoverURL
+	created, err := s.store.CreateBook(ctx, item)
+	if err != nil {
+		return domain.Book{}, s.cleanupUploadedCover(ctx, uploadedKey, err)
+	}
+	return created, nil
 }
 
 func (s *CatalogService) AdminSummary(ctx context.Context) (map[string]any, error) {
