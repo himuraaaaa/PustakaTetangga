@@ -43,6 +43,16 @@ func TestPostgresLoanLifecycleAndLimits(t *testing.T) {
 				WHERE user_id IN (SELECT id FROM users WHERE email LIKE ($1 || '-%'))
 				   OR loan_id IN (SELECT l.id FROM loans l JOIN book_copies c ON c.id=l.copy_id
 						JOIN books b ON b.id=c.book_id WHERE b.title=$1)`,
+			`DELETE FROM reputation_pair_cooldowns
+				WHERE user_low_id IN (SELECT id FROM users WHERE email LIKE ($1 || '-%'))
+				   OR user_high_id IN (SELECT id FROM users WHERE email LIKE ($1 || '-%'))
+				   OR loan_id IN (SELECT l.id FROM loans l JOIN book_copies c ON c.id=l.copy_id
+						JOIN books b ON b.id=c.book_id WHERE b.title=$1)`,
+			`DELETE FROM loan_ratings
+				WHERE rater_id IN (SELECT id FROM users WHERE email LIKE ($1 || '-%'))
+				   OR ratee_id IN (SELECT id FROM users WHERE email LIKE ($1 || '-%'))
+				   OR loan_id IN (SELECT l.id FROM loans l JOIN book_copies c ON c.id=l.copy_id
+						JOIN books b ON b.id=c.book_id WHERE b.title=$1)`,
 			`DELETE FROM loan_events
 				WHERE loan_id IN (SELECT l.id FROM loans l JOIN book_copies c ON c.id=l.copy_id
 					JOIN books b ON b.id=c.book_id WHERE b.title=$1)`,
