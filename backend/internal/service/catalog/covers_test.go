@@ -3,6 +3,8 @@ package catalog
 import (
 	"context"
 	"errors"
+	"io"
+	"strings"
 	"testing"
 
 	"github.com/pustakatetangga/backend/internal/domain"
@@ -23,6 +25,7 @@ type coverStorageStub struct {
 	deleteCount int
 	image       []byte
 	contentType string
+	getCount    int
 }
 
 func (s *coverStorageStub) Upload(_ context.Context, image []byte, contentType string) (string, string, error) {
@@ -35,6 +38,11 @@ func (s *coverStorageStub) Upload(_ context.Context, image []byte, contentType s
 func (s *coverStorageStub) Delete(_ context.Context, _ string) error {
 	s.deleteCount++
 	return s.deleteErr
+}
+
+func (s *coverStorageStub) Get(_ context.Context, _ string) (io.ReadCloser, string, int64, error) {
+	s.getCount++
+	return io.NopCloser(strings.NewReader("cover")), "image/webp", int64(len("cover")), nil
 }
 
 type coverCatalogStoreStub struct {
@@ -158,5 +166,27 @@ func TestAddCopyUploadsNewBookCover(t *testing.T) {
 	}
 	if storage.uploadCount != 1 {
 		t.Fatalf("Upload() called %d times, want 1", storage.uploadCount)
+	}
+}
+
+func TestCoverOnlyReadsValidCoverFilenames(t *testing.T) {
+	storage := &coverStorageStub{}
+	service := NewCatalog(nil, storage)
+
+	body, contentType, size, err := service.Cover(context.Background(),
+		"33333333-3333-4333-8333-333333333333.webp")
+	if err != nil {
+		t.Fatalf("Cover() error = %v", err)
+	}
+	defer body.Close()
+	if contentType != "image/webp" || size != int64(len("cover")) || storage.getCount != 1 {
+		t.Fatalf("cover response metadata = %s, %d; Get() called %d times", contentType, size, storage.getCount)
+	}
+
+	if _, _, _, err := service.Cover(context.Background(), "../secret.webp"); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("Cover() invalid filename error = %v, want not found", err)
+	}
+	if storage.getCount != 1 {
+		t.Fatalf("Get() called %d times for invalid filename, want 1", storage.getCount)
 	}
 }

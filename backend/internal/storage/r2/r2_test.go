@@ -14,8 +14,11 @@ import (
 type s3ClientStub struct {
 	putInput    *s3.PutObjectInput
 	deleteInput *s3.DeleteObjectInput
+	getInput    *s3.GetObjectInput
 	putErr      error
 	deleteErr   error
+	getErr      error
+	getOutput   *s3.GetObjectOutput
 	body        []byte
 }
 
@@ -28,6 +31,11 @@ func (s *s3ClientStub) PutObject(_ context.Context, input *s3.PutObjectInput, _ 
 func (s *s3ClientStub) DeleteObject(_ context.Context, input *s3.DeleteObjectInput, _ ...func(*s3.Options)) (*s3.DeleteObjectOutput, error) {
 	s.deleteInput = input
 	return &s3.DeleteObjectOutput{}, s.deleteErr
+}
+
+func (s *s3ClientStub) GetObject(_ context.Context, input *s3.GetObjectInput, _ ...func(*s3.Options)) (*s3.GetObjectOutput, error) {
+	s.getInput = input
+	return s.getOutput, s.getErr
 }
 
 func TestUploadStoresWebPAndReturnsPublicURL(t *testing.T) {
@@ -92,4 +100,36 @@ func TestNewRejectsInvalidAccountID(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "32 hexadecimal characters") {
 		t.Fatalf("New() error = %v, want invalid account ID error", err)
 	}
+}
+
+func TestGetReturnsStoredCover(t *testing.T) {
+	client := &s3ClientStub{
+		getOutput: &s3.GetObjectOutput{
+			Body:          io.NopCloser(bytes.NewReader([]byte("webp image"))),
+			ContentType:   stringPointer("image/webp"),
+			ContentLength: int64Pointer(int64(len("webp image"))),
+		},
+	}
+	storage := &Storage{client: client, bucket: "covers"}
+
+	body, contentType, size, err := storage.Get(context.Background(),
+		"covers/33333333-3333-4333-8333-333333333333.webp")
+	if err != nil {
+		t.Fatalf("Get() error = %v", err)
+	}
+	defer body.Close()
+	if contentType != "image/webp" || size != int64(len("webp image")) {
+		t.Fatalf("Get() metadata = %s, %d", contentType, size)
+	}
+	if client.getInput == nil || *client.getInput.Key != "covers/33333333-3333-4333-8333-333333333333.webp" {
+		t.Fatalf("GetObject() request = %v", client.getInput)
+	}
+}
+
+func stringPointer(value string) *string {
+	return &value
+}
+
+func int64Pointer(value int64) *int64 {
+	return &value
 }

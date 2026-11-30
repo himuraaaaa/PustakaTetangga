@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/hex"
+	"errors"
 	"fmt"
+	"io"
 	"net/url"
 	"strings"
 
@@ -12,7 +14,9 @@ import (
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/smithy-go"
 	"github.com/google/uuid"
+	"github.com/pustakatetangga/backend/internal/domain"
 )
 
 type Config struct {
@@ -26,6 +30,7 @@ type Config struct {
 type s3Client interface {
 	PutObject(context.Context, *s3.PutObjectInput, ...func(*s3.Options)) (*s3.PutObjectOutput, error)
 	DeleteObject(context.Context, *s3.DeleteObjectInput, ...func(*s3.Options)) (*s3.DeleteObjectOutput, error)
+	GetObject(context.Context, *s3.GetObjectInput, ...func(*s3.Options)) (*s3.GetObjectOutput, error)
 }
 
 type Storage struct {
@@ -99,6 +104,36 @@ func (s *Storage) Delete(ctx context.Context, objectKey string) error {
 		return fmt.Errorf("delete R2 object: %w", err)
 	}
 	return nil
+}
+
+func (s *Storage) Get(ctx context.Context, objectKey string) (io.ReadCloser, string, int64, error) {
+	if !strings.HasPrefix(objectKey, "covers/") {
+		return nil, "", 0, domain.ErrNotFound
+	}
+	output, err := s.client.GetObject(ctx, &s3.GetObjectInput{
+		Bucket: aws.String(s.bucket),
+		Key:    aws.String(objectKey),
+	})
+	if err != nil {
+		var apiError smithy.APIError
+		if errors.As(err, &apiError) && apiError.ErrorCode() == "NoSuchKey" {
+			return nil, "", 0, domain.ErrNotFound
+		}
+		return nil, "", 0, fmt.Errorf("get R2 object: %w", err)
+	}
+	if output.Body == nil || output.ContentLength == nil || output.ContentType == nil {
+		if output.Body != nil {
+			_ = output.Body.Close()
+		}
+		return nil, "", 0, fmt.Errorf("R2 object response is missing metadata")
+	}
+	contentType := aws.ToString(output.ContentType)
+	size := aws.ToInt64(output.ContentLength)
+	if _, ok := imageExtensions[contentType]; !ok || size <= 0 || size > 4<<20 {
+		_ = output.Body.Close()
+		return nil, "", 0, fmt.Errorf("R2 object has unsupported content type or size")
+	}
+	return output.Body, contentType, size, nil
 }
 
 var imageExtensions = map[string]string{

@@ -47,7 +47,7 @@ flowchart LR
     Database[("PostgreSQL")]
     ObjectStorage[("Cloudflare R2")]
 
-    Browser -->|"JSON · /api/v1"| API
+    Browser -->|"JSON + cover requests · /api/v1"| API
     API --> Services --> Repositories --> Database
     API -->|"Cover uploads"| ObjectStorage
 ```

@@ -34,7 +34,7 @@ export interface AuthResponse {
 const TOKEN_KEY = 'pustakatetangga_access_token';
 const configuredBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim();
 export const isBackendMode = Boolean(configuredBaseUrl);
-const baseUrl = configuredBaseUrl?.replace(/\/+$/, '') ?? '';
+export const apiBaseUrl = configuredBaseUrl?.replace(/\/+$/, '') ?? '';
 
 export function getAccessToken(): string | null {
   return typeof window === 'undefined' ? null : sessionStorage.getItem(TOKEN_KEY);
@@ -63,7 +63,7 @@ export async function apiRequest<T>(
     if (token) headers.set('Authorization', `Bearer ${token}`);
   }
 
-  const response = await fetch(`${baseUrl}${path}`, {
+  const response = await fetch(`${apiBaseUrl}${path}`, {
     method: options.method ?? 'GET',
     headers,
     body: options.body === undefined ? undefined : JSON.stringify(options.body),

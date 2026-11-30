@@ -55,6 +55,7 @@ Login dibatasi hingga 5 percobaan per menit per alamat IP, dan registrasi 3 perc
 | `POST` | `/api/v1/auth/login` | Publik; menghasilkan JWT |
 | `GET` | `/api/v1/auth/me` | Login |
 | `GET` | `/api/v1/categories` | Publik |
+| `GET` | `/api/v1/covers/:filename` | Publik; proxy gambar dari R2, cache satu tahun |
 | `GET` | `/api/v1/books?q=&category_id=&availability=&page=&page_size=` | Publik |
 | `GET` | `/api/v1/books/:id` | Publik |
 | `GET` | `/api/v1/copies?book_id=&owner_id=&status=` | Publik |
@@ -100,6 +101,7 @@ psql $env:DATABASE_URL -c "UPDATE users SET role='admin' WHERE email='admin@cont
 - Kategori awal mengikuti kategori seed frontend. Member dapat mendaftarkan eksemplar untuk judul katalog atau membuat judul baru beserta eksemplar secara atomik.
 - Ukuran body HTTP dibatasi 5 MiB; cover baru menerima URL HTTP(S) atau data URI gambar JPEG/PNG/WebP/GIF hingga 4 MiB hasil decode.
 - Data URI cover yang dikirim saat membuat buku/eksemplar diunggah ke Cloudflare R2; PostgreSQL hanya menyimpan URL publiknya. URL eksternal yang sudah ada tetap digunakan. Data URI lama di database tidak dimigrasikan otomatis.
+- Frontend mengarahkan cover `r2.dev` melalui endpoint `/api/v1/covers/:filename`; backend mengambil object dari R2 dan mengirimkannya dengan cache header, sehingga browser tidak perlu membuka hostname `r2.dev` secara langsung.
 - Log terstruktur HTTP mencatat method, route, status, dan durasi; error 5xx juga mencatat penyebab internal tanpa mencatat body request. Scheduler mencatat durasi, hasil, dan error tiap eksekusi.
 
 ## Pengembangan
@@ -153,6 +155,8 @@ Tambahkan environment variables pada Vercel (Production dan Preview sesuai kebut
 `CRON_SECRET` wajib saat mode external; request tanpa bearer secret yang cocok ditolak. Jangan mengaktifkan mode external sebelum secret tersedia di environment Vercel. Cron menggunakan UTC dan berjalan pada deployment production; untuk Preview/staging, uji endpoint secara manual dengan header bearer dan database Neon terpisah sebelum mengarahkan frontend production.
 
 Buat token R2 dengan izin **Object Read & Write** terbatas pada bucket cover. Masukkan Access Key ID dan Secret Access Key langsung sebagai environment variables rahasia Vercel; jangan kirim lewat chat, jangan gunakan variabel `VITE_*`, dan jangan commit ke repository. Set `R2_PUBLIC_BASE_URL` ke Public Development URL bucket yang sudah diaktifkan.
+
+Saat frontend memakai backend API, gambar dari `r2.dev` disajikan lewat backend Vercel untuk menghindari masalah akses DNS dari browser. Proxy memakai cache satu tahun untuk object dengan UUID. Setiap cache miss tetap memakai invocation dan bandwidth Vercel; pantau pemakaian bila trafik meningkat.
 
 Untuk memindahkan cover lama, siapkan variabel backend yang diwajibkan (termasuk `DATABASE_URL` dan `JWT_SECRET`) serta kelima variabel R2 di environment lokal backend atau `.env` yang tidak di-commit, lalu jalankan dari folder `backend`:
 

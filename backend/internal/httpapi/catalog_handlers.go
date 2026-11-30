@@ -10,6 +10,18 @@ import (
 	"github.com/pustakatetangga/backend/internal/domain"
 )
 
+func (a *API) cover(c *gin.Context) {
+	body, contentType, size, err := a.catalog.Cover(c.Request.Context(), c.Param("filename"))
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	defer body.Close()
+	c.Header("Cache-Control", "public, max-age=31536000, s-maxage=31536000, immutable")
+	c.Header("X-Content-Type-Options", "nosniff")
+	c.DataFromReader(http.StatusOK, size, contentType, body, nil)
+}
+
 func (a *API) categories(c *gin.Context) {
 	items, err := a.catalog.Categories(c.Request.Context())
 	if err != nil {

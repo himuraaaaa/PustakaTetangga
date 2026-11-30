@@ -1,5 +1,6 @@
 import { BookOpen } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { coverImageSource } from '../../features/api/coverImage';
 
 interface BookCoverProps {
   title: string;
@@ -17,6 +18,7 @@ export function BookCover({
   size = 'md',
 }: BookCoverProps) {
   const [imageLoadFailed, setImageLoadFailed] = useState(false);
+  const imageSource = coverImageSource(coverUrl);
 
   useEffect(() => {
     setImageLoadFailed(false);
@@ -28,13 +30,13 @@ export function BookCover({
     lg: 'w-28 h-[152px] rounded-[3px]',
   }[size];
 
-  if (coverUrl && !imageLoadFailed) {
+  if (imageSource && !imageLoadFailed) {
     return (
       <div
         className={`${sizeClasses} relative shrink-0 overflow-hidden border border-zinc-900/10 bg-[#F5F4EF] shadow-[0_6px_16px_-6px_rgba(24,24,27,0.24)]`}
       >
         <img
-          src={coverUrl}
+          src={imageSource}
           alt={`Sampul buku ${title}`}
           referrerPolicy="no-referrer"
           onError={() => setImageLoadFailed(true)}
