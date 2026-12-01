@@ -4,7 +4,7 @@
   <h1>PustakaTetangga</h1>
   <p><strong>Pinjam buku dari tetangga. Bagikan cerita, bukan cuma koleksi.</strong></p>
   <p>
-    <a href="https://frontend-psi-five-79.vercel.app/">Buka Demo</a>
+    <a href="https://pustakatetangga.vercel.app/">Buka Demo</a>
     ·
     <a href="backend/README.md">Dokumentasi Backend</a>
     ·
@@ -121,6 +121,6 @@ npm run build
 
 ## Deployment
 
-Demo frontend tersedia di [frontend-psi-five-79.vercel.app](https://frontend-psi-five-79.vercel.app/). Untuk mode API, set `VITE_API_BASE_URL` ke URL backend lengkap dengan `/api/v1`, misalnya `https://<domain-backend>/api/v1`, dan set empat variabel `VITE_FIREBASE_*`, lalu redeploy frontend. Tambahkan domain Vercel frontend ke Authorized domains Firebase, dan set `FIREBASE_PROJECT_ID` di environment backend sebelum deploy.
+Demo frontend tersedia di [https://pustakatetangga.vercel.app/](https://pustakatetangga.vercel.app/). Untuk mode API, set `VITE_API_BASE_URL` ke URL backend lengkap dengan `/api/v1`, misalnya `https://<domain-backend>/api/v1`, dan set empat variabel `VITE_FIREBASE_*`, lalu redeploy frontend. Tambahkan domain Vercel frontend ke Authorized domains Firebase, dan set `FIREBASE_PROJECT_ID` di environment backend sebelum deploy.
 
 Panduan setup Vercel + Neon + R2, variabel environment, backup/restore, dan batas Cron Hobby ada di [backend/README.md](backend/README.md). Jangan commit `.env` atau memasukkan kredensial database/storage ke variabel frontend `VITE_*`.
